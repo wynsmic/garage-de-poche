@@ -2,23 +2,23 @@
    Principes : une seule action principale par écran (jaune), du calme autour (gris doux, ombres plutôt que traits),
    un parcours toujours visible, chaque action confirmée. */
 :root {
-  --bg: #f5f7fb;
+  --bg: #e9edf4;
   --surface: #ffffff;
-  --surface-2: #f7f8fa;
+  --surface-2: #f0f3f8;
   --ink: #18212f;
   --muted: #5b6678;
-  --line: #dde2ea;
+  --line: #d3dae5;
   --line-strong: #c6cdd8;
 
   --rail: #2f5fae;
   --rail-2: #4673bf;
   --rail-ink: #ffffff;
   --rail-muted: #cfdcf2;
-  --side: #edf2fa;
+  --side: #dfe6f1;
   --navy-card: #1b2a44;
   --me: #2f6fd6;
   --me-ink: #ffffff;
-  --glow-a: rgba(255, 194, 51, 0.22);
+  --glow-a: rgba(255, 194, 51, 0.26);
   --glow-b: rgba(47, 111, 214, 0.14);
 
   --tool: #ffc233;
