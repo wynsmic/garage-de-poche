@@ -1,0 +1,45 @@
+import type { Car, ShoppingList } from '@garage/shared'
+import { carContext, selectedOperationsText } from '../ai/context'
+import { AgentError } from '../ai/llm'
+import { llm } from '../ai/provider'
+import { newId, type ChatRecord } from '../storage/repositories'
+import { SHOPPER_SYSTEM, TRUSTED_SHOPS } from './prompts'
+import { shoppingSchema } from './schemas'
+
+/** Acheteur : recherche sur une liste fermée de marchands sérieux, puis rend la liste de courses. */
+export async function runShopper(car: Car, chat: ChatRecord, onStatus: (t: string) => void): Promise<ShoppingList> {
+  const plan = chat.techPlan
+  if (!plan) throw new AgentError('Génère d’abord le plan technique.')
+  const validIds = new Set(plan.operations.filter((o) => o.selected).map((o) => o.id))
+  if (!validIds.size) throw new AgentError('Aucune opération cochée dans le plan technique.')
+
+  onStatus('L’acheteur cherche les pièces chez des marchands vérifiés…')
+  const out = await llm.runStructured({
+    label: 'Acheteur',
+    system: SHOPPER_SYSTEM,
+    prompt: [
+      `# Véhicule\n${carContext(car)}`,
+      `# Budget plafond : ${chat.budgetEur} €`,
+      `# Opérations retenues\n${selectedOperationsText(chat)}`,
+    ].join('\n\n'),
+    effort: 'medium',
+    webSearch: { allowedDomains: TRUSTED_SHOPS, maxSearches: 10 },
+    output: { name: 'submit_shopping_list', description: 'Rend la liste de courses finale.', schema: shoppingSchema },
+    onStatus,
+  })
+
+  return {
+    version: (chat.shopping?.version ?? 0) + 1,
+    generatedAt: new Date().toISOString(),
+    basedOnTechVersion: plan.version,
+    basedOnSelectionRevision: plan.selectionRevision,
+    summary: out.summary,
+    warnings: out.warnings,
+    items: out.items.map((i) => ({
+      ...i,
+      id: newId(),
+      operationIds: i.operationIds.filter((id) => validIds.has(id)),
+      bought: false,
+    })),
+  }
+}

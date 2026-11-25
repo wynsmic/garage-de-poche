@@ -1,0 +1,112 @@
+import { Hono } from 'hono'
+import { z } from 'zod'
+import { runAdvisor } from '../agents/advisor'
+import { runInstructor } from '../agents/instructor'
+import { runShopper } from '../agents/shopper'
+import { runTechPlanner } from '../agents/techPlanner'
+import { toDetail } from '../domain/views'
+import { newId, NotFoundError, type Repositories } from '../storage/repositories'
+import { agentStream, parseBody } from './http'
+
+const patchSchema = z.object({ title: z.string().min(1).optional(), budgetEur: z.number().nonnegative().optional() })
+const messageSchema = z.object({ content: z.string().trim().min(1) })
+const selectSchema = z.object({ selected: z.boolean() })
+const boughtSchema = z.object({ bought: z.boolean() })
+
+export function chatRoutes(repos: Repositories) {
+  /** Charge un dossier et son véhicule : contexte commun à tous les agents. */
+  const load = async (id: string) => {
+    const chat = await repos.chats.get(id)
+    return { chat, car: await repos.cars.get(chat.carId) }
+  }
+
+  return new Hono()
+    .get('/:id', async (c) => c.json(toDetail(await repos.chats.get(c.req.param('id')))))
+    .patch('/:id', async (c) => {
+      const input = await parseBody(c, patchSchema)
+      const chat = await repos.chats.mutate(c.req.param('id'), (chat) => Object.assign(chat, input))
+      return c.json(toDetail(chat))
+    })
+    .delete('/:id', async (c) => {
+      await repos.chats.remove(c.req.param('id'))
+      return c.body(null, 204)
+    })
+
+    /* Onglet 1 : conversation avec le conseiller (flux) */
+    .post('/:id/messages', async (c) => {
+      const id = c.req.param('id')
+      const { content } = await parseBody(c, messageSchema)
+      return agentStream(c, async (emit) => {
+        const userMessageId = newId()
+        const withUser = await repos.chats.mutate(id, (chat) => {
+          chat.messages.push({ id: userMessageId, role: 'user', content, createdAt: new Date().toISOString() })
+          if (chat.messages.length === 1 && chat.title === 'Nouveau dossier') chat.title = content.slice(0, 60)
+        })
+        const car = await repos.cars.get(withUser.carId)
+        // En cas d'échec, on retire le message pour que l'utilisateur puisse le renvoyer sans doublon.
+        const rollback = () => repos.chats.mutate(id, (chat) => void (chat.messages = chat.messages.filter((m) => m.id !== userMessageId)))
+        const reply = await runAdvisor(car, withUser, {
+          onDelta: (text) => void emit({ type: 'delta', text }),
+          onPlan: async (plan) => {
+            await repos.chats.mutate(id, (chat) => void (chat.functionalPlan = plan))
+            await emit({ type: 'plan', plan })
+          },
+        }).catch(async (err) => {
+          await rollback()
+          throw err
+        })
+        const done = await repos.chats.mutate(id, (chat) => {
+          chat.messages.push({ id: newId(), role: 'assistant', content: reply, createdAt: new Date().toISOString() })
+        })
+        return toDetail(done)
+      })
+    })
+
+    /* Onglet 2 : plan technique */
+    .post('/:id/tech-plan', (c) =>
+      agentStream(c, async (emit) => {
+        const { chat, car } = await load(c.req.param('id'))
+        if (!chat.functionalPlan) throw new NotFoundError('Commence par le diagnostic : aucun plan fonctionnel pour l’instant.')
+        const plan = await runTechPlanner(car, chat, (text) => void emit({ type: 'status', text }))
+        return toDetail(await repos.chats.mutate(chat.id, (ch) => void (ch.techPlan = plan)))
+      }),
+    )
+    .patch('/:id/operations/:opId', async (c) => {
+      const { selected } = await parseBody(c, selectSchema)
+      const chat = await repos.chats.mutate(c.req.param('id'), (chat) => {
+        const op = chat.techPlan?.operations.find((o) => o.id === c.req.param('opId'))
+        if (!op) throw new NotFoundError('Opération introuvable')
+        if (op.selected !== selected) chat.techPlan!.selectionRevision++
+        op.selected = selected
+      })
+      return c.json(toDetail(chat))
+    })
+
+    /* Onglet 3 : courses */
+    .post('/:id/shopping', (c) =>
+      agentStream(c, async (emit) => {
+        const { chat, car } = await load(c.req.param('id'))
+        const list = await runShopper(car, chat, (text) => void emit({ type: 'status', text }))
+        return toDetail(await repos.chats.mutate(chat.id, (ch) => void (ch.shopping = list)))
+      }),
+    )
+    .patch('/:id/shopping/:itemId', async (c) => {
+      const { bought } = await parseBody(c, boughtSchema)
+      const chat = await repos.chats.mutate(c.req.param('id'), (chat) => {
+        const item = chat.shopping?.items.find((i) => i.id === c.req.param('itemId'))
+        if (!item) throw new NotFoundError('Article introuvable')
+        item.bought = bought
+      })
+      return c.json(toDetail(chat))
+    })
+
+    /* Onglet 4 : notices DIY */
+    .post('/:id/guides/:opId', (c) =>
+      agentStream(c, async (emit) => {
+        const { chat, car } = await load(c.req.param('id'))
+        const opId = c.req.param('opId')
+        const guide = await runInstructor(car, chat, opId, (text) => void emit({ type: 'status', text }))
+        return toDetail(await repos.chats.mutate(chat.id, (ch) => void (ch.guides[opId] = guide)))
+      }),
+    )
+}
