@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { runAdvisor } from '../agents/advisor'
 import { runInstructor } from '../agents/instructor'
 import { runShopper } from '../agents/shopper'
+import { runChallenge } from '../agents/challenger'
 import { runTechPlanner } from '../agents/techPlanner'
 import { toDetail } from '../domain/views'
 import { newId, NotFoundError, type Repositories } from '../storage/repositories'
@@ -12,6 +13,8 @@ const patchSchema = z.object({ title: z.string().min(1).optional(), budgetEur: z
 const messageSchema = z.object({ content: z.string().trim().min(1) })
 const selectSchema = z.object({ selected: z.boolean() })
 const boughtSchema = z.object({ bought: z.boolean() })
+const planSchema = z.object({ instruction: z.string().trim().max(1000).optional() })
+const challengeBodySchema = z.object({ question: z.string().trim().min(3).max(1000) })
 
 export function chatRoutes(repos: Repositories) {
   /** Charge un dossier et son véhicule : contexte commun à tous les agents. */
@@ -63,14 +66,34 @@ export function chatRoutes(repos: Repositories) {
     })
 
     /* Onglet 2 : plan technique */
-    .post('/:id/tech-plan', (c) =>
-      agentStream(c, async (emit) => {
+    .post('/:id/tech-plan', async (c) => {
+      const { instruction } = await parseBody(c, planSchema)
+      return agentStream(c, async (emit) => {
         const { chat, car } = await load(c.req.param('id'))
         if (!chat.functionalPlan) throw new NotFoundError('Commence par le diagnostic : aucun plan fonctionnel pour l’instant.')
-        const plan = await runTechPlanner(car, chat, (text) => void emit({ type: 'status', text }))
+        const plan = await runTechPlanner(car, chat, (text) => void emit({ type: 'status', text }), instruction)
         return toDetail(await repos.chats.mutate(chat.id, (ch) => void (ch.techPlan = plan)))
-      }),
-    )
+      })
+    })
+    .post('/:id/operations/:opId/challenge', async (c) => {
+      const { question } = await parseBody(c, challengeBodySchema)
+      return agentStream(c, async (emit) => {
+        const { chat, car } = await load(c.req.param('id'))
+        const opId = c.req.param('opId')
+        const { operation } = await runChallenge(car, chat, opId, question, (text) => void emit({ type: 'status', text }))
+        const updated = await repos.chats.mutate(chat.id, (ch) => {
+          const plan = ch.techPlan
+          if (!plan) throw new NotFoundError('Plan technique introuvable')
+          const i = plan.operations.findIndex((o) => o.id === opId)
+          if (i < 0) throw new NotFoundError('Opération introuvable')
+          const changed = plan.operations[i]!.costEur !== operation.costEur || plan.operations[i]!.parts.join() !== operation.parts.join()
+          plan.operations[i] = { ...operation, selected: plan.operations[i]!.selected }
+          // Pièces ou coût modifiés : la liste de courses devra être revue.
+          if (changed) plan.selectionRevision++
+        })
+        return toDetail(updated)
+      })
+    })
     .patch('/:id/operations/:opId', async (c) => {
       const { selected } = await parseBody(c, selectSchema)
       const chat = await repos.chats.mutate(c.req.param('id'), (chat) => {

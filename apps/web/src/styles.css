@@ -482,3 +482,25 @@ input[type='checkbox']:checked::after { opacity: 1; }
 .theme-toggle { margin-top: auto; display: grid; gap: 4px; justify-items: center; }
 .theme-toggle button { width: 40px; height: 40px; border-radius: 12px; border: 0; background: transparent; color: var(--rail-muted); cursor: pointer; display: grid; place-items: center; }
 .theme-toggle button:hover { color: var(--rail-ink); background: var(--rail-2); }
+
+/* ---------- Chiffrage et contestation d'une opération ---------- */
+.op-title { cursor: pointer; }
+.op-cost-detail { font-size: 0.84rem; color: var(--ink); background: var(--surface-2); border-radius: 10px; padding: 8px 10px; margin-top: 2px; }
+.op-cost-detail b { font-weight: 600; color: var(--muted); }
+.challenge { margin-top: 4px; }
+.challenge-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px dashed var(--line-strong); border-radius: 999px; background: none; color: var(--blue); font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.challenge-toggle:hover { background: var(--blue-soft); border-color: var(--blue); }
+.challenge-box { display: grid; gap: 12px; padding: 14px; border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--hair); }
+.challenge-turn { display: grid; gap: 8px; animation: rise 0.3s var(--ease); }
+.challenge-q { justify-self: end; max-width: 85%; padding: 8px 12px; border-radius: 14px 14px 4px 14px; background: var(--me); color: var(--me-ink); font-size: 0.88rem; }
+.challenge-a { display: flex; gap: 8px; align-items: flex-start; font-size: 0.88rem; }
+.challenge-a > div { display: grid; gap: 4px; padding: 8px 12px; border-radius: 4px 14px 14px 14px; background: var(--surface); border: 1px solid var(--hair); }
+.challenge-running { display: flex; align-items: center; gap: 8px; font-size: 0.86rem; color: var(--muted); }
+.challenge-form { display: flex; gap: 8px; flex-wrap: wrap; }
+.challenge-form input { flex: 1; min-width: 220px; }
+.starters.left { justify-content: flex-start; margin: 0; }
+.starters.left .starter { font-size: 0.8rem; padding: 5px 11px; }
+.replan { flex-basis: 100%; display: grid; gap: 6px; padding-top: 14px; border-top: 1px solid var(--hair); animation: rise 0.3s var(--ease); }
+.replan-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.replan-row input { flex: 1; min-width: 240px; }
+.source-link { font-size: 0.8em; font-weight: 600; text-decoration: none; padding: 1px 6px; border-radius: 6px; background: var(--blue-soft); white-space: nowrap; }

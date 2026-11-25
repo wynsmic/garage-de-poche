@@ -18,7 +18,7 @@ export const functionalPlanSchema = z.object({
   openQuestions: z.array(z.string()).describe('Ce que le propriétaire doit vérifier ou répondre'),
 })
 
-const operationSchema = z.object({
+export const operationSchema = z.object({
   phase: z.number().int().describe('Numéro de phase, à partir de 1'),
   phaseName: z.string(),
   title: z.string(),
@@ -26,6 +26,7 @@ const operationSchema = z.object({
   difficulty: z.number().int().describe('1 facile, 2 moyen, 3 difficile pour le niveau du propriétaire'),
   durationMin: z.number().int(),
   costEur: z.number().describe('Coût estimé en euros TTC (pièces + consommables + prestation)'),
+  costDetail: z.string().describe('Décomposition du coût et hypothèses, ex. « Kit 2 voies avant 16,5 cm + tweeters : 90 € ; adaptateurs : 10 € (estimation) »'),
   parts: z.array(z.string()).describe('Pièces et consommables, avec référence OE si connue'),
   tools: z.array(z.string()),
   condition: z.string().nullable().describe('Condition de déclenchement si l’opération dépend d’un diagnostic, sinon null'),
@@ -86,4 +87,10 @@ export const registrationSchema = z.object({
   vin: z.string().nullable().describe('E'),
   plate: z.string().nullable().describe('A'),
   warnings: z.array(z.string()).describe('Champs illisibles ou déductions incertaines'),
+})
+
+export const challengeSchema = z.object({
+  answer: z.string().describe('Réponse au propriétaire, 2 à 5 phrases, honnête : reconnaître l’erreur ou justifier le chiffre'),
+  revised: z.boolean().describe('true si l’opération est modifiée'),
+  operation: operationSchema.omit({ phase: true, phaseName: true, recommended: true }).describe('L’opération, révisée ou inchangée'),
 })

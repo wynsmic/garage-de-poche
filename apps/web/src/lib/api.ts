@@ -60,6 +60,7 @@ export const agentRoutes = {
   techPlan: (chatId: string) => `/chats/${chatId}/tech-plan`,
   shopping: (chatId: string) => `/chats/${chatId}/shopping`,
   guide: (chatId: string, opId: string) => `/chats/${chatId}/guides/${opId}`,
+  challenge: (chatId: string, opId: string) => `/chats/${chatId}/operations/${opId}/challenge`,
 }
 
 /** POST + lecture d'un flux SSE d'événements d'agent. */

@@ -15,6 +15,7 @@ import { ErrorNote, Icon, Skeleton } from './ui'
 const ROUTE_STAGE: [RegExp, TabId][] = [
   [/\/messages$/, 'diagnostic'],
   [/\/tech-plan$/, 'plan'],
+  [/\/challenge$/, 'plan'],
   [/\/shopping$/, 'shopping'],
   [/\/guides\//, 'diy'],
 ]

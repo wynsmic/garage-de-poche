@@ -17,7 +17,8 @@ export async function seedIfEmpty(store: Store<Db>) {
   console.log('Base initialisée avec la Mégane III Estate')
 }
 
-const T0 = '2026-11-25T10:00:00.000Z'
+export const SEED_DATE = '2026-11-25T10:00:00.000Z'
+const T0 = SEED_DATE
 
 function megane(): Car {
   return {
@@ -168,7 +169,7 @@ function op(
   risk: string,
   selected: boolean,
 ): Operation {
-  return { id: `op-${n}`, phase, phaseName, title, goal, difficulty, durationMin, costEur, parts, tools, condition, risk, selected }
+  return { id: `op-${n}`, phase, phaseName, title, goal, difficulty, durationMin, costEur, costDetail: COST_DETAILS[n] ?? '', parts, tools, condition, risk, selected, challenges: [] }
 }
 
 function item(
@@ -186,4 +187,19 @@ function item(
   compatibility: string,
 ): ShoppingItem {
   return { id: newId(), operationIds, kind, name, brand, reference, oeReference, quality, merchant, url, priceEur, priceNote, compatibility, bought: false }
+}
+
+/** Décomposition des coûts des opérations de départ (estimations établies à la main). */
+export const COST_DETAILS: Record<number, string> = {
+  1: 'Gratuit : simple vérification de documents.',
+  2: 'Gratuit : tuyau d’arrosage et lampe.',
+  3: 'Gratuit : nettoyage à la main.',
+  4: 'Clips 7703077476 × 50 : 18,85 € (relevé) ; butyle : 12 € ; démonte-garniture : 10 € (estimations).',
+  5: 'Paire de joints de feux : 15 € (estimation, à confirmer sur le feu déposé).',
+  6: 'Location injecteur-extracteur : 30 € ; déshumidificateur : 15 € (estimations).',
+  7: 'Filtre Purflux AHC281 : 20,70 € (relevé) ; mousse évaporateur : 15 € (estimation).',
+  8: 'Fourchette publique 75 à 100 € pour un diagnostic au traceur UV.',
+  9: 'Fourchette publique 120 à 250 € pour un joint ou un raccord, recharge comprise.',
+  10: 'Mécanisme 807210002R sans moteur : 43,90 € (relevé chez un vendeur pro).',
+  11: 'Estimation basse : une paire de coaxiaux d’entrée de gamme. Avec tweeters séparés (kit 2 voies), compter plutôt 80 à 150 €.',
 }

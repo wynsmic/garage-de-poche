@@ -9,13 +9,16 @@ import { reviewedTechPlanSchema, techPlanSchema } from './schemas'
  * Deux experts en série : un chef mécanicien rédige le plan d'opérations,
  * un chef d'atelier le relit (sécurité, faisabilité, budget) et le corrige.
  */
-export async function runTechPlanner(car: Car, chat: ChatRecord, onStatus: (t: string) => void): Promise<TechPlan> {
+export async function runTechPlanner(car: Car, chat: ChatRecord, onStatus: (t: string) => void, instruction?: string): Promise<TechPlan> {
   const brief = [
     `# Véhicule et moyens\n${carContext(car)}`,
     `# Budget plafond du dossier : ${chat.budgetEur} €`,
     `# Plan d'action fonctionnel validé avec le conseiller\n${functionalPlanText(chat)}`,
     `# Échange de diagnostic (extrait)\n${transcript(chat, 30)}`,
-  ].join('\n\n')
+    instruction ? `# Consigne du propriétaire pour ce plan\n${instruction}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n')
 
   onStatus('Le chef mécanicien établit les opérations…')
   const draft = await llm.runStructured({
@@ -49,11 +52,13 @@ export async function runTechPlanner(car: Car, chat: ChatRecord, onStatus: (t: s
       difficulty: Math.min(3, Math.max(1, o.difficulty)) as Operation['difficulty'],
       durationMin: Math.max(0, o.durationMin),
       costEur: Math.max(0, o.costEur),
+      costDetail: o.costDetail,
       parts: o.parts,
       tools: o.tools,
       condition: o.condition,
       risk: o.risk,
       selected: o.recommended,
+      challenges: [],
     }))
     .sort((a, b) => a.phase - b.phase)
 

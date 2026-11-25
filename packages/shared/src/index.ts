@@ -102,12 +102,26 @@ export interface Operation {
   difficulty: 1 | 2 | 3
   durationMin: number
   costEur: number
+  /** D'où vient le chiffre : décomposition, hypothèse, prix relevé ou estimé. */
+  costDetail: string
   parts: string[]
   tools: string[]
   /** Condition de déclenchement (ex. « si le test au tuyau montre… »), null si inconditionnel. */
   condition: string | null
   risk: string
   selected: boolean
+  /** Questions du propriétaire sur cette opération et réponses du Chef d'atelier. */
+  challenges: OperationChallenge[]
+}
+
+export interface OperationChallenge {
+  id: Id
+  question: string
+  answer: string
+  /** L'expert a-t-il révisé l'opération suite à la remarque ? */
+  revised: boolean
+  previousCostEur: number
+  createdAt: IsoDate
 }
 
 export interface TechPlan {

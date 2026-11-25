@@ -1,5 +1,7 @@
-import type { ChatDetail, Operation, TechTotals } from '@garage/shared'
-import { AgentProgress, Badge, BudgetRing, Button, EmptyState, ErrorNote, Icon, StaleNote, type Tone } from '../../components/ui'
+import { useState } from 'react'
+import type { ChatDetail, TechTotals } from '@garage/shared'
+import { OperationRow } from './OperationRow'
+import { AgentProgress, BudgetRing, Button, EmptyState, ErrorNote, Icon, StaleNote, type Tone } from '../../components/ui'
 import { useToast } from '../../lib/toast'
 import { agentRoutes } from '../../lib/api'
 import { duration, euro } from '../../lib/format'
@@ -8,13 +10,13 @@ import { useAgentRun } from '../../lib/useAgentRun'
 import { member } from '../../lib/team'
 import { TeamAvatar } from '../../components/TeamAvatar'
 
-/** Onglet 2 : plan d'opérations rédigé par le chef mécanicien et relu par le chef d'gdp. */
+/** Onglet 2 : plan d'opérations rédigé par le chef mécanicien et relu par le chef d'atelier. */
 export function TechPlanTab({ chat, onNext }: { chat: ChatDetail; onNext: () => void }) {
   const agent = useAgentRun(agentRoutes.techPlan(chat.id))
   const select = useSelectOperation(chat.id)
   const toast = useToast()
   const plan = chat.techPlan
-  const generate = () => agent.run()
+  const generate = (instruction?: string) => agent.run({ body: instruction ? { instruction } : {} })
 
   if (agent.running) return <AgentProgress label="Le Chef d’atelier prépare ton plan" log={agent.log} avatar={<TeamAvatar m={member('plan')} size="lg" busy />} expected="1 à 2 minutes" />
 
@@ -27,7 +29,7 @@ export function TechPlanTab({ chat, onNext }: { chat: ChatDetail; onNext: () => 
           avatar={<TeamAvatar m={member('plan')} size="lg" />}
           title="Pas encore de plan technique"
           action={
-            <Button variant="primary" icon="spark" onClick={generate} disabled={!chat.functionalPlan}>
+            <Button variant="primary" icon="spark" onClick={() => generate()} disabled={!chat.functionalPlan}>
               Générer le plan technique
             </Button>
           }
@@ -45,7 +47,7 @@ export function TechPlanTab({ chat, onNext }: { chat: ChatDetail; onNext: () => 
     <div className="stack">
       {agent.error && <ErrorNote message={agent.error} onClose={agent.clearError} />}
       {chat.stale.techPlan && (
-        <StaleNote action={<Button icon="refresh" onClick={generate}>Régénérer</Button>}>
+        <StaleNote action={<Button icon="refresh" onClick={() => generate()}>Régénérer</Button>}>
           Le plan d’action du conseiller a changé depuis ce plan technique.
         </StaleNote>
       )}
@@ -81,7 +83,7 @@ export function TechPlanTab({ chat, onNext }: { chat: ChatDetail; onNext: () => 
           </header>
           <ul className="ops">
             {ops.map((op) => (
-              <OperationRow key={op.id} op={op} onToggle={(selected) =>
+              <OperationRow key={op.id} chat={chat} op={op} onToggle={(selected) =>
                   select.mutate({ opId: op.id, selected }, { onSuccess: (c) => toast(`${selected ? 'Ajoutée' : 'Retirée'} · ${euro(c.techTotals?.selectedCostEur ?? 0)} engagés sur ${euro(c.budgetEur)}`) })
                 } />
             ))}
@@ -98,7 +100,9 @@ export function TechPlanTab({ chat, onNext }: { chat: ChatDetail; onNext: () => 
   )
 }
 
-function TotalsBar({ totals, onRegenerate }: { totals: TechTotals; onRegenerate: () => void }) {
+function TotalsBar({ totals, onRegenerate }: { totals: TechTotals; onRegenerate: (instruction?: string) => void }) {
+  const [asking, setAsking] = useState(false)
+  const [instruction, setInstruction] = useState('')
   const tone: Tone = totals.remainingEur < 0 ? 'bad' : totals.remainingEur < totals.budgetEur * 0.15 ? 'warn' : 'ok'
   return (
     <div className="totals">
@@ -123,49 +127,34 @@ function TotalsBar({ totals, onRegenerate }: { totals: TechTotals; onRegenerate:
           <dd>{duration(totals.selectedDurationMin)}</dd>
         </div>
       </dl>
-      <Button variant="ghost" icon="refresh" onClick={onRegenerate}>
-        Régénérer
+      <Button variant="ghost" icon="refresh" onClick={() => setAsking((v) => !v)}>
+        Revoir le plan
       </Button>
+      {asking && (
+        <form
+          className="replan"
+          onSubmit={(e) => {
+            e.preventDefault()
+            onRegenerate(instruction.trim() || undefined)
+          }}
+        >
+          <label htmlFor="replan-instruction" className="small muted">
+            Une consigne pour le Chef d’atelier ? (facultatif)
+          </label>
+          <div className="replan-row">
+            <input
+              id="replan-instruction"
+              value={instruction}
+              onChange={(e) => setInstruction(e.target.value)}
+              placeholder="ex. : je préfère tout faire moi-même, sauf la clim ; budget audio 120 € max"
+            />
+            <button type="submit" className="btn btn-primary">
+              Refaire le plan
+            </button>
+          </div>
+        </form>
+      )}
     </div>
-  )
-}
-
-const DIFFICULTY: Record<Operation['difficulty'], { label: string; tone: Tone }> = {
-  1: { label: 'Facile', tone: 'ok' },
-  2: { label: 'Moyen', tone: 'warn' },
-  3: { label: 'Expert / garage', tone: 'bad' },
-}
-
-function OperationRow({ op, onToggle }: { op: Operation; onToggle: (selected: boolean) => void }) {
-  return (
-    <li className={`op ${op.selected ? '' : 'off'}`}>
-      <input type="checkbox" id={`op-${op.id}`} checked={op.selected} onChange={(e) => onToggle(e.target.checked)} />
-      <label htmlFor={`op-${op.id}`} className="op-body">
-        <span className="op-title">{op.title}</span>
-        <span className="op-goal">{op.goal}</span>
-        {op.condition && (
-          <span className="op-condition">
-            <Icon name="alert" size={14} /> {op.condition}
-          </span>
-        )}
-        {(op.parts.length > 0 || op.tools.length > 0) && (
-          <span className="chips">
-            {op.parts.map((p) => (
-              <span key={p} className="chip chip-part">{p}</span>
-            ))}
-            {op.tools.map((t) => (
-              <span key={t} className="chip">{t}</span>
-            ))}
-          </span>
-        )}
-        <span className="op-risk">Attention : {op.risk}</span>
-      </label>
-      <div className="op-side">
-        <b className="mono">{euro(op.costEur, op.costEur % 1 ? 2 : 0)}</b>
-        <span className="mono muted">{duration(op.durationMin)}</span>
-        <Badge tone={DIFFICULTY[op.difficulty].tone}>{DIFFICULTY[op.difficulty].label}</Badge>
-      </div>
-    </li>
   )
 }
 
