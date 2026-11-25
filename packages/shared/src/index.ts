@@ -206,7 +206,15 @@ export interface ChatSummary {
   updatedAt: IsoDate
 }
 
+/** Prochaine action conseillée, calculée par le serveur à partir de l'état du dossier. */
+export interface NextAction {
+  stage: Stage
+  label: string
+  hint: string
+}
+
 export interface ChatDetail extends ChatSummary {
+  nextAction: NextAction
   createdAt: IsoDate
   messages: ChatMessage[]
   functionalPlan: FunctionalPlan | null

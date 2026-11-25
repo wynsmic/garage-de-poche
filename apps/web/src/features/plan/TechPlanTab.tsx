@@ -1,5 +1,6 @@
 import type { ChatDetail, Operation, TechTotals } from '@garage/shared'
-import { AgentProgress, Badge, Button, EmptyState, ErrorNote, Gauge, Icon, StaleNote, type Tone } from '../../components/ui'
+import { AgentProgress, Badge, BudgetRing, Button, EmptyState, ErrorNote, Icon, StaleNote, type Tone } from '../../components/ui'
+import { useToast } from '../../lib/toast'
 import { agentRoutes } from '../../lib/api'
 import { duration, euro } from '../../lib/format'
 import { useSelectOperation } from '../../lib/queries'
@@ -9,12 +10,13 @@ import { TeamAvatar } from '../../components/TeamAvatar'
 
 /** Onglet 2 : plan d'opérations rédigé par le chef mécanicien et relu par le chef d'gdp. */
 export function TechPlanTab({ chat, onNext }: { chat: ChatDetail; onNext: () => void }) {
-  const agent = useAgentRun()
+  const agent = useAgentRun(agentRoutes.techPlan(chat.id))
   const select = useSelectOperation(chat.id)
+  const toast = useToast()
   const plan = chat.techPlan
-  const generate = () => agent.run(agentRoutes.techPlan(chat.id))
+  const generate = () => agent.run()
 
-  if (agent.running) return <AgentProgress label="Le Chef d’atelier prépare ton plan" log={agent.log} avatar={<TeamAvatar m={member('plan')} size="lg" busy />} />
+  if (agent.running) return <AgentProgress label="Le Chef d’atelier prépare ton plan" log={agent.log} avatar={<TeamAvatar m={member('plan')} size="lg" busy />} expected="1 à 2 minutes" />
 
   if (!plan)
     return (
@@ -51,7 +53,12 @@ export function TechPlanTab({ chat, onNext }: { chat: ChatDetail; onNext: () => 
       {chat.techTotals && <TotalsBar totals={chat.techTotals} onRegenerate={generate} />}
 
       <div className="strategy">
-        <span className="eyebrow">Stratégie</span>
+        <div className="strategy-head">
+          <span className="eyebrow">La stratégie</span>
+          <span className="seal">
+            <Icon name="check" size={13} /> Relu par le Chef d’atelier
+          </span>
+        </div>
         <p>{plan.strategy}</p>
         {plan.reviewNotes.length > 0 && (
           <details>
@@ -74,7 +81,9 @@ export function TechPlanTab({ chat, onNext }: { chat: ChatDetail; onNext: () => 
           </header>
           <ul className="ops">
             {ops.map((op) => (
-              <OperationRow key={op.id} op={op} onToggle={(selected) => select.mutate({ opId: op.id, selected })} />
+              <OperationRow key={op.id} op={op} onToggle={(selected) =>
+                  select.mutate({ opId: op.id, selected }, { onSuccess: (c) => toast(`${selected ? 'Ajoutée' : 'Retirée'} · ${euro(c.techTotals?.selectedCostEur ?? 0)} engagés sur ${euro(c.budgetEur)}`) })
+                } />
             ))}
           </ul>
         </section>
@@ -93,15 +102,15 @@ function TotalsBar({ totals, onRegenerate }: { totals: TechTotals; onRegenerate:
   const tone: Tone = totals.remainingEur < 0 ? 'bad' : totals.remainingEur < totals.budgetEur * 0.15 ? 'warn' : 'ok'
   return (
     <div className="totals">
+      <BudgetRing value={totals.selectedCostEur} max={totals.budgetEur} tone={tone} />
       <div className="totals-main">
-        <span className="eyebrow">Opérations cochées</span>
+        <span className="eyebrow">Opérations retenues</span>
         <div className="totals-figure">
           <b>{euro(totals.selectedCostEur)}</b>
-          <span>/ {euro(totals.budgetEur)}</span>
+          <span>sur {euro(totals.budgetEur)}</span>
         </div>
-        <Gauge value={totals.selectedCostEur} max={totals.budgetEur} tone={tone} />
         <span className={`small tone-text-${tone}`}>
-          {totals.remainingEur >= 0 ? `Reste ${euro(totals.remainingEur)}` : `Dépasse de ${euro(-totals.remainingEur)} : décoche ou arbitre`}
+          {totals.remainingEur >= 0 ? `Il te reste ${euro(totals.remainingEur)} de marge` : `Dépasse de ${euro(-totals.remainingEur)} : décoche une opération`}
         </span>
       </div>
       <dl className="totals-side">

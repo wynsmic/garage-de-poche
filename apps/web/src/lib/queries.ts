@@ -56,18 +56,40 @@ export function useDeleteChat(carId: string) {
   return useMutation({ mutationFn: api.chats.remove, onSuccess: () => qc.invalidateQueries({ queryKey: keys.chats(carId) }) })
 }
 
-export function useSelectOperation(chatId: string) {
+/**
+ * Mise à jour optimiste : la case se coche instantanément, le serveur renvoie ensuite
+ * les totaux recalculés. En cas d'échec, on revient à l'état précédent.
+ */
+function useOptimisticChat<V>(chatId: string, request: (v: V) => Promise<ChatDetail>, patch: (chat: ChatDetail, v: V) => ChatDetail) {
+  const qc = useQueryClient()
   const store = useStoreChat()
   return useMutation({
-    mutationFn: ({ opId, selected }: { opId: string; selected: boolean }) => api.chats.selectOperation(chatId, opId, selected),
+    mutationFn: request,
+    onMutate: async (v: V) => {
+      await qc.cancelQueries({ queryKey: keys.chat(chatId) })
+      const previous = qc.getQueryData<ChatDetail>(keys.chat(chatId))
+      if (previous) qc.setQueryData(keys.chat(chatId), patch(previous, v))
+      return { previous }
+    },
+    onError: (_err, _v, ctx) => ctx?.previous && qc.setQueryData(keys.chat(chatId), ctx.previous),
     onSuccess: store,
   })
 }
 
-export function useMarkBought(chatId: string) {
-  const store = useStoreChat()
-  return useMutation({
-    mutationFn: ({ itemId, bought }: { itemId: string; bought: boolean }) => api.chats.markBought(chatId, itemId, bought),
-    onSuccess: store,
-  })
-}
+export const useSelectOperation = (chatId: string) =>
+  useOptimisticChat(
+    chatId,
+    ({ opId, selected }: { opId: string; selected: boolean }) => api.chats.selectOperation(chatId, opId, selected),
+    (chat, { opId, selected }) =>
+      chat.techPlan
+        ? { ...chat, techPlan: { ...chat.techPlan, operations: chat.techPlan.operations.map((o) => (o.id === opId ? { ...o, selected } : o)) } }
+        : chat,
+  )
+
+export const useMarkBought = (chatId: string) =>
+  useOptimisticChat(
+    chatId,
+    ({ itemId, bought }: { itemId: string; bought: boolean }) => api.chats.markBought(chatId, itemId, bought),
+    (chat, { itemId, bought }) =>
+      chat.shopping ? { ...chat, shopping: { ...chat.shopping, items: chat.shopping.items.map((i) => (i.id === itemId ? { ...i, bought } : i)) } } : chat,
+  )

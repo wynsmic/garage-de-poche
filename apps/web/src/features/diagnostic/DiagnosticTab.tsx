@@ -16,13 +16,14 @@ const STARTERS = [
 
 /** Onglet 1 : conversation avec le conseiller à gauche, plan d'action fonctionnel à droite. */
 export function DiagnosticTab({ chat, onNext }: { chat: ChatDetail; onNext: () => void }) {
-  const agent = useAgentRun()
+  const agent = useAgentRun(agentRoutes.message(chat.id))
   const [draft, setDraft] = useState('')
   const [pending, setPending] = useState<string | null>(null)
   const [streaming, setStreaming] = useState('')
   const [livePlan, setLivePlan] = useState<FunctionalPlan | null>(null)
   const [planPulse, setPlanPulse] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
+  const composer = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' })
@@ -32,9 +33,10 @@ export function DiagnosticTab({ chat, onNext }: { chat: ChatDetail; onNext: () =
     const content = (text ?? draft).trim()
     if (!content || agent.running) return
     setDraft('')
+    if (composer.current) composer.current.style.height = ''
     setPending(content)
     setStreaming('')
-    const ok = await agent.run(agentRoutes.message(chat.id), {
+    const ok = await agent.run({
       body: { content },
       onEvent: (e) => {
         if (e.type === 'delta') setStreaming((s) => s + e.text)
@@ -87,9 +89,12 @@ export function DiagnosticTab({ chat, onNext }: { chat: ChatDetail; onNext: () =
         >
           <textarea
             id="composer"
-            rows={2}
+            rows={1}
+            ref={composer}
+            onInput={(e) => autoGrow(e.currentTarget)}
             value={draft}
-            placeholder="Écris au Conseiller…  Entrée pour envoyer, Maj+Entrée pour aller à la ligne"
+            placeholder="Écris au Conseiller…"
+            title="Entrée pour envoyer, Maj+Entrée pour aller à la ligne"
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
@@ -166,4 +171,9 @@ function Bubble({ role, text, typing }: { role: 'user' | 'assistant'; text: stri
       <div className="bubble-body">{typing ? <span className="typing"><i /><i /><i /></span> : <Markdown>{text}</Markdown>}</div>
     </div>
   )
+}
+
+function autoGrow(el: HTMLTextAreaElement) {
+  el.style.height = 'auto'
+  el.style.height = `${Math.min(el.scrollHeight, 200)}px`
 }

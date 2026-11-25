@@ -1,4 +1,4 @@
-import type { ChatDetail, ChatSummary, ShoppingTotals, Stage, Staleness, TechPlan, TechTotals } from '@garage/shared'
+import type { ChatDetail, ChatSummary, NextAction, ShoppingTotals, Stage, Staleness, TechPlan, TechTotals } from '@garage/shared'
 import type { ChatRecord } from '../storage/repositories'
 
 /** Règles métier calculées côté serveur : totaux, péremption des onglets, étape atteinte. */
@@ -47,6 +47,24 @@ export function stage(chat: ChatRecord): Stage {
   return 'diagnostic'
 }
 
+/** Une seule prochaine action à la fois : ce que le propriétaire a intérêt à faire maintenant. */
+export function nextAction(chat: ChatRecord): NextAction {
+  const stale = staleness(chat)
+  if (!chat.functionalPlan)
+    return { stage: 'diagnostic', label: 'Décris ta panne au Conseiller', hint: 'Il pose les bonnes questions et prépare un plan simple.' }
+  if (!chat.techPlan) return { stage: 'plan', label: 'Obtenir le plan technique', hint: 'Opérations chiffrées, adaptées à ton niveau et à ton budget.' }
+  if (stale.techPlan) return { stage: 'plan', label: 'Mettre à jour le plan technique', hint: 'Le Conseiller a fait évoluer le plan depuis.' }
+  const totals = techTotals(chat.techPlan, chat.budgetEur)
+  if (totals.remainingEur < 0) return { stage: 'plan', label: 'Revenir dans le budget', hint: 'Décoche une opération ou augmente le budget.' }
+  if (!chat.shopping) return { stage: 'shopping', label: 'Préparer la liste de courses', hint: 'Les bonnes pièces, chez des marchands sérieux.' }
+  if (stale.shopping) return { stage: 'shopping', label: 'Mettre à jour la liste de courses', hint: 'Les opérations cochées ont changé.' }
+  const toBuy = chat.shopping.items.filter((i) => !i.bought).length
+  if (toBuy > 0) return { stage: 'shopping', label: `Acheter les ${toBuy} articles restants`, hint: 'Coche-les au fur et à mesure.' }
+  const missing = chat.techPlan.operations.filter((o) => o.selected && !chat.guides[o.id]).length
+  if (missing > 0) return { stage: 'diy', label: 'Ouvrir les notices et attaquer', hint: `${missing} notice${missing > 1 ? 's' : ''} à rédiger par le Prof.` }
+  return { stage: 'diy', label: 'Tout est prêt', hint: 'Bonne mécanique !' }
+}
+
 export function toSummary(chat: ChatRecord): ChatSummary {
   return { id: chat.id, carId: chat.carId, title: chat.title, budgetEur: chat.budgetEur, stage: stage(chat), updatedAt: chat.updatedAt }
 }
@@ -54,6 +72,7 @@ export function toSummary(chat: ChatRecord): ChatSummary {
 export function toDetail(chat: ChatRecord): ChatDetail {
   return {
     ...toSummary(chat),
+    nextAction: nextAction(chat),
     createdAt: chat.createdAt,
     messages: chat.messages,
     functionalPlan: chat.functionalPlan,

@@ -6,15 +6,26 @@ import { ShoppingTab } from '../features/shopping/ShoppingTab'
 import { TechPlanTab } from '../features/plan/TechPlanTab'
 import { euro } from '../lib/format'
 import { useChat, useDeleteChat, usePatchChat } from '../lib/queries'
+import { TEAM, member, teamState, type TabId } from '../lib/team'
+import { useRunningPaths } from '../lib/useAgentRun'
 import { useStored } from '../lib/useStored'
-import { TEAM, teamState, type TabId } from '../lib/team'
 import { TeamAvatar } from './TeamAvatar'
-import { ErrorNote, Icon } from './ui'
+import { ErrorNote, Icon, Skeleton } from './ui'
 
-/** Espace de travail d'un dossier : en-tête et quatre onglets, chacun alimenté par le précédent. */
+const ROUTE_STAGE: [RegExp, TabId][] = [
+  [/\/messages$/, 'diagnostic'],
+  [/\/tech-plan$/, 'plan'],
+  [/\/shopping$/, 'shopping'],
+  [/\/guides\//, 'diy'],
+]
+
+/** Espace de travail d'un dossier : en-tête, parcours en quatre étapes, prochaine action. */
 export function Workspace({ car, chatId }: { car: Car; chatId: string }) {
   const chat = useChat(chatId)
   const [tab, setTab] = useStored<TabId>(`gdp.tab.${chatId}`, 'diagnostic')
+  const running = useRunningPaths()
+    .filter((p) => p.startsWith(`/chats/${chatId}/`))
+    .map((p) => ROUTE_STAGE.find(([re]) => re.test(p))?.[1])
 
   // Lien direct vers un onglet : ?tab=plan
   useEffect(() => {
@@ -23,34 +34,83 @@ export function Workspace({ car, chatId }: { car: Car; chatId: string }) {
   }, [setTab])
 
   if (chat.error) return <ErrorNote message={(chat.error as Error).message} />
-  if (!chat.data) return <div className="loading">Chargement…</div>
+  if (!chat.data) return <WorkspaceSkeleton />
   const data = chat.data
-
   const states = teamState(data)
+  const doneCount = TEAM.filter((m) => states[m.tab] === 'done').length
 
   return (
     <div className="workspace">
       <ChatHeader chat={data} />
-      <nav className="tabs" role="tablist" aria-label="Étapes du dossier">
-        {TEAM.map((m, i) => (
-          <button key={m.tab} type="button" role="tab" aria-selected={tab === m.tab} className={`tab tab-${states[m.tab]}`} onClick={() => setTab(m.tab)}>
-            <TeamAvatar m={m} state={states[m.tab]} />
-            <span className="tab-label">
-              <span className="tab-step">
-                {i + 1} · {m.step}
-              </span>
-              <small>{states[m.tab] === 'stale' ? 'À mettre à jour' : m.name}</small>
-            </span>
-            {i < TEAM.length - 1 && <span className="tab-arrow" aria-hidden="true">›</span>}
-          </button>
-        ))}
-      </nav>
-      <section className="tab-body">
+
+      <div className="journey">
+        <nav className="stepper" role="tablist" aria-label="Étapes du dossier">
+          <span className="stepper-track" aria-hidden="true">
+            <i style={{ width: `${(Math.max(0, doneCount - 1) / (TEAM.length - 1)) * 100}%` }} />
+          </span>
+          {TEAM.map((m, i) => {
+            const busy = running.includes(m.tab)
+            return (
+              <button key={m.tab} type="button" role="tab" aria-selected={tab === m.tab} className={`step step-${states[m.tab]}`} onClick={() => setTab(m.tab)}>
+                <span className="step-dot">
+                  {busy ? <span className="spinner" /> : states[m.tab] === 'done' ? <Icon name="check" size={14} /> : i + 1}
+                </span>
+                <span className="step-text">
+                  <b>{m.step}</b>
+                  <small>{busy ? 'En cours…' : states[m.tab] === 'stale' ? 'À mettre à jour' : m.name}</small>
+                </span>
+              </button>
+            )
+          })}
+        </nav>
+
+        <NextActionBar chat={data} current={tab} onGo={setTab} />
+      </div>
+
+      <section className="tab-body" key={tab}>
         {tab === 'diagnostic' && <DiagnosticTab chat={data} onNext={() => setTab('plan')} />}
         {tab === 'plan' && <TechPlanTab chat={data} onNext={() => setTab('shopping')} />}
         {tab === 'shopping' && <ShoppingTab chat={data} onNext={() => setTab('diy')} />}
         {tab === 'diy' && <DiyTab car={car} chat={data} />}
       </section>
+    </div>
+  )
+}
+
+/** Une seule chose à faire maintenant, calculée par le serveur. */
+function NextActionBar({ chat, current, onGo }: { chat: ChatDetail; current: TabId; onGo: (t: TabId) => void }) {
+  const next = chat.nextAction
+  const m = member(next.stage)
+  const here = next.stage === current
+  return (
+    <div className={`next-action ${here ? 'here' : ''}`}>
+      <TeamAvatar m={m} size="sm" />
+      <div className="next-action-text">
+        <span className="eyebrow">Prochaine étape</span>
+        <b>{next.label}</b>
+        <span className="small muted">{next.hint}</span>
+      </div>
+      {!here && (
+        <button type="button" className="btn btn-subtle" onClick={() => onGo(next.stage)}>
+          Y aller <Icon name="send" size={14} />
+        </button>
+      )}
+    </div>
+  )
+}
+
+function WorkspaceSkeleton() {
+  return (
+    <div className="workspace skeleton-page" aria-busy="true">
+      <div className="ws-head">
+        <Skeleton h={30} w={360} />
+      </div>
+      <div className="journey">
+        <Skeleton h={52} r={14} />
+      </div>
+      <div className="tab-body">
+        <Skeleton h={220} r={20} />
+      </div>
     </div>
   )
 }
@@ -94,7 +154,9 @@ function ChatHeader({ chat }: { chat: ChatDetail }) {
         <>
           <div className="ws-title">
             <h1>{chat.title}</h1>
-            <span className="budget-pill">Budget {euro(chat.budgetEur)}</span>
+            <button type="button" className="budget-pill" onClick={() => setEditing(true)} title="Modifier le budget">
+              Budget {euro(chat.budgetEur)}
+            </button>
           </div>
           <div className="row">
             {confirm ? (
@@ -104,7 +166,7 @@ function ChatHeader({ chat }: { chat: ChatDetail }) {
                   Supprimer
                 </button>
                 <button type="button" className="btn btn-ghost" onClick={() => setConfirm(false)}>
-                  Non
+                  Annuler
                 </button>
               </>
             ) : (

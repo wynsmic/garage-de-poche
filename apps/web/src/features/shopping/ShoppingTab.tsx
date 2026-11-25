@@ -5,6 +5,7 @@ import { agentRoutes } from '../../lib/api'
 import { euro } from '../../lib/format'
 import { useMarkBought } from '../../lib/queries'
 import { useAgentRun } from '../../lib/useAgentRun'
+import { useToast } from '../../lib/toast'
 import { member } from '../../lib/team'
 import { TeamAvatar } from '../../components/TeamAvatar'
 
@@ -12,13 +13,14 @@ type Grouping = 'merchant' | 'operation'
 
 /** Onglet 3 : liste de courses préparée par l'acheteur, chez des marchands vérifiés. */
 export function ShoppingTab({ chat, onNext }: { chat: ChatDetail; onNext: () => void }) {
-  const agent = useAgentRun()
+  const agent = useAgentRun(agentRoutes.shopping(chat.id))
   const mark = useMarkBought(chat.id)
+  const toast = useToast()
   const [grouping, setGrouping] = useState<Grouping>('operation')
   const list = chat.shopping
-  const generate = () => agent.run(agentRoutes.shopping(chat.id))
+  const generate = () => agent.run()
 
-  if (agent.running) return <AgentProgress label="L’Acheteur compare les pièces chez des marchands vérifiés" log={agent.log} avatar={<TeamAvatar m={member('shopping')} size="lg" busy />} />
+  if (agent.running) return <AgentProgress label="L’Acheteur compare les pièces chez des marchands vérifiés" log={agent.log} avatar={<TeamAvatar m={member('shopping')} size="lg" busy />} expected="2 à 3 minutes" />
 
   if (!list)
     return (
@@ -95,7 +97,7 @@ export function ShoppingTab({ chat, onNext }: { chat: ChatDetail; onNext: () => 
           </header>
           <ul className="items">
             {items.map((item) => (
-              <ItemRow key={item.id} item={item} opTitle={opTitle} showOps={grouping === 'merchant'} onBought={(bought) => mark.mutate({ itemId: item.id, bought })} />
+              <ItemRow key={item.id} item={item} opTitle={opTitle} showOps={grouping === 'merchant'} onBought={(bought) => mark.mutate({ itemId: item.id, bought }, { onSuccess: () => toast(bought ? `${item.name} : acheté` : `${item.name} : remis dans la liste`) })} />
             ))}
           </ul>
         </section>
@@ -133,7 +135,9 @@ function ItemRow({ item, opTitle, showOps, onBought }: { item: ShoppingItem; opT
       </label>
       <div className="item-side">
         <b className="mono">{item.priceEur === null ? '—' : euro(item.priceEur, 2)}</b>
-        <span className="small muted">{item.priceNote}</span>
+        <span className={`provenance ${item.url ? 'verified' : 'estimate'}`} title={item.priceNote}>
+          {item.url ? <Icon name="check" size={12} /> : '≈'} {item.url ? 'Prix relevé' : 'Estimation'}
+        </span>
         {item.url ? (
           <a href={item.url} target="_blank" rel="noopener noreferrer" className="shop-link">
             {item.merchant} <Icon name="external" size={14} />

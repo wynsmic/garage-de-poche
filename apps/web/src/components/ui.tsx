@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 
 /* ---------- Icônes (traits 1.75, 20 px) ---------- */
 
@@ -67,24 +67,72 @@ export function Gauge({ value, max, tone }: { value: number; max: number; tone: 
   )
 }
 
-export function AgentProgress({ log, label, avatar }: { log: string[]; label: string; avatar?: ReactNode }) {
+/** Attente rassurante : qui travaille, depuis combien de temps, combien ça prend d'habitude, où on en est. */
+export function AgentProgress({ log, label, avatar, expected }: { log: string[]; label: string; avatar?: ReactNode; expected?: string }) {
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => setSeconds((s) => s + 1), 1000)
+    return () => clearInterval(t)
+  }, [])
+  const elapsed = seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, '0')}`
   return (
     <div className="agent-progress" aria-live="polite">
       <div className="agent-progress-head">
         {avatar ?? <span className="pulse" />}
-        <b>{label}</b>
-        <span className="dots" aria-hidden="true"><i /><i /><i /></span>
+        <div>
+          <b>{label}</b>
+          <span className="small muted">
+            {elapsed}
+            {expected && ` · d’habitude ${expected}`} · tu peux changer d’onglet, le travail continue
+          </span>
+        </div>
+      </div>
+      <div className="progress-bar" aria-hidden="true">
+        <i />
       </div>
       {log.length > 0 && (
-        <ol>
+        <ol className="progress-log">
           {log.map((l, i) => (
-            <li key={i} className={i === log.length - 1 ? 'current' : ''}>
+            <li key={i} className={i === log.length - 1 ? 'current' : 'done'}>
+              <span className="progress-mark">{i === log.length - 1 ? <span className="spinner" /> : <Icon name="check" size={12} />}</span>
               {l}
             </li>
           ))}
         </ol>
       )}
     </div>
+  )
+}
+
+export const Skeleton = ({ h = 16, w = '100%', r = 8 }: { h?: number; w?: number | string; r?: number }) => (
+  <span className="skeleton" style={{ height: h, width: w, borderRadius: r }} />
+)
+
+/** Anneau de budget, façon anneau d'activité : lisible d'un coup d'œil. */
+export function BudgetRing({ value, max, tone, size = 104 }: { value: number; max: number; tone: Tone; size?: number }) {
+  const stroke = 10
+  const r = (size - stroke) / 2
+  const c = 2 * Math.PI * r
+  const pct = max > 0 ? Math.min(1, value / max) : 0
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="ring" role="img" aria-label={`${Math.round(pct * 100)} % du budget`}>
+      <circle cx={size / 2} cy={size / 2} r={r} className="ring-track" strokeWidth={stroke} fill="none" />
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={r}
+        className={`ring-value ring-${tone}`}
+        strokeWidth={stroke}
+        fill="none"
+        strokeLinecap="round"
+        strokeDasharray={c}
+        strokeDashoffset={c * (1 - pct)}
+        transform={`rotate(-90 ${size / 2} ${size / 2})`}
+      />
+      <text x="50%" y="50%" dominantBaseline="central" textAnchor="middle" className="ring-label">
+        {Math.round(pct * 100)} %
+      </text>
+    </svg>
   )
 }
 

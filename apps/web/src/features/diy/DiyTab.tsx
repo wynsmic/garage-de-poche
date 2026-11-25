@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Car, ChatDetail } from '@garage/shared'
+import type { Car, ChatDetail, DiyGuide, Operation } from '@garage/shared'
 import { AgentProgress, Button, EmptyState, ErrorNote, Icon, StaleNote } from '../../components/ui'
 import { agentRoutes } from '../../lib/api'
 import { duration } from '../../lib/format'
@@ -11,7 +11,6 @@ import { TeamAvatar } from '../../components/TeamAvatar'
 export function DiyTab({ car, chat }: { car: Car; chat: ChatDetail }) {
   const ops = chat.techPlan?.operations.filter((o) => o.selected) ?? []
   const [opId, setOpId] = useState(ops[0]?.id ?? null)
-  const agent = useAgentRun()
 
   if (!ops.length)
     return (
@@ -22,13 +21,18 @@ export function DiyTab({ car, chat }: { car: Car; chat: ChatDetail }) {
 
   const op = ops.find((o) => o.id === opId) ?? ops[0]!
   const guide = chat.guides[op.id]
-  const generate = () => agent.run(agentRoutes.guide(chat.id, op.id))
+  return <GuidePanel key={op.id} car={car} chat={chat} ops={ops} op={op} guide={guide} onSelect={setOpId} />
+}
+
+function GuidePanel({ car, chat, ops, op, guide, onSelect }: { car: Car; chat: ChatDetail; ops: Operation[]; op: Operation; guide: DiyGuide | undefined; onSelect: (id: string) => void }) {
+  const agent = useAgentRun(agentRoutes.guide(chat.id, op.id))
+  const generate = () => agent.run()
 
   return (
     <div className="diy">
       <nav className="diy-list" aria-label="Opérations">
         {ops.map((o) => (
-          <button key={o.id} type="button" className={`diy-op ${o.id === op.id ? 'on' : ''}`} onClick={() => setOpId(o.id)}>
+          <button key={o.id} type="button" className={`diy-op ${o.id === op.id ? 'on' : ''}`} onClick={() => onSelect(o.id)}>
             <span className={`diy-state ${chat.guides[o.id] ? 'ready' : ''}`}>{chat.guides[o.id] ? <Icon name="check" size={12} /> : null}</span>
             <span>
               <b>{o.title}</b>
@@ -43,7 +47,7 @@ export function DiyTab({ car, chat }: { car: Car; chat: ChatDetail }) {
       <article className="guide">
         {agent.error && <ErrorNote message={agent.error} onClose={agent.clearError} />}
         {agent.running ? (
-          <AgentProgress label="Le Prof rédige ta notice" log={agent.log} avatar={<TeamAvatar m={member('diy')} size="lg" busy />} />
+          <AgentProgress label="Le Prof rédige ta notice" log={agent.log} avatar={<TeamAvatar m={member('diy')} size="lg" busy />} expected="environ 1 minute" />
         ) : !guide ? (
           <EmptyState
             icon="book"
