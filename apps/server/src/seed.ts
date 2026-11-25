@@ -125,7 +125,7 @@ function humidityChat(carId: string): ChatRecord {
       version: 1,
       generatedAt: T0,
       basedOnFunctionalVersion: 1,
-      selectionRevision: 0,
+      partsRevision: 0,
       strategy:
         'Diagnostic gratuit d’abord, puis on traite la source de l’eau (portes, bac d’auvent, coffre) avant de sécher l’habitacle, pour ne pas le refaire deux fois. La clim part au garage pour un diagnostic ; sa réparation est conditionnelle et arbitrée selon le résultat. Lève-vitre et audio passent en dernier, dans le budget restant.',
       reviewNotes: [
@@ -138,7 +138,8 @@ function humidityChat(carId: string): ChatRecord {
       version: 1,
       generatedAt: T0,
       basedOnTechVersion: 1,
-      basedOnSelectionRevision: 0,
+      basedOnPartsRevision: 0,
+      coveredOperationIds: operations.filter((o) => o.selected).map((o) => o.id),
       summary: 'Commande en ligne pour le filtre et le lève-vitre, le reste en magasin auto. Environ 305 € avec le diagnostic clim.',
       warnings: [
         'Lève-vitre, joints de feux et haut-parleurs : n’acheter qu’après le diagnostic.',

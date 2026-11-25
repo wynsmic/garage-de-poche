@@ -32,7 +32,8 @@ export async function runShopper(car: Car, chat: ChatRecord, onStatus: (t: strin
     version: (chat.shopping?.version ?? 0) + 1,
     generatedAt: new Date().toISOString(),
     basedOnTechVersion: plan.version,
-    basedOnSelectionRevision: plan.selectionRevision,
+    basedOnPartsRevision: plan.partsRevision,
+    coveredOperationIds: plan.operations.filter((o) => o.selected).map((o) => o.id),
     summary: out.summary,
     warnings: out.warnings,
     items: out.items.map((i) => ({

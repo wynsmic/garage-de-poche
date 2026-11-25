@@ -89,7 +89,7 @@ export function chatRoutes(repos: Repositories) {
           const changed = plan.operations[i]!.costEur !== operation.costEur || plan.operations[i]!.parts.join() !== operation.parts.join()
           plan.operations[i] = { ...operation, selected: plan.operations[i]!.selected }
           // Pièces ou coût modifiés : la liste de courses devra être revue.
-          if (changed) plan.selectionRevision++
+          if (changed) plan.partsRevision++
         })
         return toDetail(updated)
       })
@@ -99,7 +99,6 @@ export function chatRoutes(repos: Repositories) {
       const chat = await repos.chats.mutate(c.req.param('id'), (chat) => {
         const op = chat.techPlan?.operations.find((o) => o.id === c.req.param('opId'))
         if (!op) throw new NotFoundError('Opération introuvable')
-        if (op.selected !== selected) chat.techPlan!.selectionRevision++
         op.selected = selected
       })
       return c.json(toDetail(chat))

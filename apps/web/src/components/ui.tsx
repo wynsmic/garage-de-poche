@@ -4,6 +4,7 @@ import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from '
 
 const paths = {
   plus: 'M12 5v14M5 12h14',
+  chevron: 'M6 9l6 6 6-6',
   edit: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4',
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
   sidebar: 'M4 5h16v14H4zM9 5v14',

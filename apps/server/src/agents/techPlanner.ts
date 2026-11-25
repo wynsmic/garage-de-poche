@@ -66,7 +66,7 @@ export async function runTechPlanner(car: Car, chat: ChatRecord, onStatus: (t: s
     version: (chat.techPlan?.version ?? 0) + 1,
     generatedAt: new Date().toISOString(),
     basedOnFunctionalVersion: chat.functionalPlan?.version ?? 0,
-    selectionRevision: 0,
+    partsRevision: 0,
     strategy: reviewed.strategy,
     reviewNotes: reviewed.reviewNotes,
     operations,

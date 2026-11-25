@@ -1,4 +1,4 @@
-import type { ChatDetail, ChatSummary, NextAction, ShoppingTotals, Stage, Staleness, TechPlan, TechTotals } from '@garage/shared'
+import type { ChatDetail, ChatSummary, NextAction, ShoppingItem, ShoppingTotals, Stage, Staleness, TechPlan, TechTotals } from '@garage/shared'
 import type { ChatRecord } from '../storage/repositories'
 
 /** Règles métier calculées côté serveur : totaux, péremption des onglets, étape atteinte. */
@@ -15,9 +15,20 @@ export function techTotals(plan: TechPlan, budgetEur: number): TechTotals {
   }
 }
 
+/**
+ * Un article sert le plan tant qu'au moins une de ses opérations est cochée.
+ * Décocher une opération met ses articles de côté (sans les perdre) ; la recocher les fait revenir.
+ */
+export function splitShopping(chat: ChatRecord): { active: ShoppingItem[]; setAside: ShoppingItem[] } {
+  const items = chat.shopping?.items ?? []
+  const selected = new Set(chat.techPlan?.operations.filter((o) => o.selected).map((o) => o.id) ?? [])
+  const inPlan = (i: ShoppingItem) => i.operationIds.length === 0 || i.operationIds.some((id) => selected.has(id))
+  return { active: items.filter(inPlan), setAside: items.filter((i) => !inPlan(i)) }
+}
+
 export function shoppingTotals(chat: ChatRecord): ShoppingTotals | null {
   if (!chat.shopping) return null
-  const items = chat.shopping.items
+  const items = splitShopping(chat).active
   return {
     totalEur: round(items.reduce((t, i) => t + (i.priceEur ?? 0), 0)),
     boughtEur: round(items.filter((i) => i.bought).reduce((t, i) => t + (i.priceEur ?? 0), 0)),
@@ -30,10 +41,13 @@ export function staleness(chat: ChatRecord): Staleness {
   const tp = chat.techPlan?.version ?? 0
   return {
     techPlan: !!chat.techPlan && chat.techPlan.basedOnFunctionalVersion !== fp,
+    // Décocher ne périme pas la liste (les articles sont mis de côté) ; cocher une opération
+    // que l'Acheteur n'a pas traitée, ou modifier ses pièces, oui.
     shopping:
       !!chat.shopping &&
       (chat.shopping.basedOnTechVersion !== tp ||
-        chat.shopping.basedOnSelectionRevision !== (chat.techPlan?.selectionRevision ?? 0)),
+        chat.shopping.basedOnPartsRevision !== (chat.techPlan?.partsRevision ?? 0) ||
+        !!chat.techPlan?.operations.some((o) => o.selected && !chat.shopping!.coveredOperationIds.includes(o.id))),
     guides: Object.values(chat.guides)
       .filter((g) => g.basedOnTechVersion !== tp)
       .map((g) => g.operationId),
@@ -57,8 +71,8 @@ export function nextAction(chat: ChatRecord): NextAction {
   const totals = techTotals(chat.techPlan, chat.budgetEur)
   if (totals.remainingEur < 0) return { stage: 'plan', label: 'Revenir dans le budget', hint: 'Décoche une opération ou augmente le budget.' }
   if (!chat.shopping) return { stage: 'shopping', label: 'Préparer la liste de courses', hint: 'Les bonnes pièces, chez des marchands sérieux.' }
-  if (stale.shopping) return { stage: 'shopping', label: 'Mettre à jour la liste de courses', hint: 'Les opérations cochées ont changé.' }
-  const toBuy = chat.shopping.items.filter((i) => !i.bought).length
+  if (stale.shopping) return { stage: 'shopping', label: 'Mettre à jour la liste de courses', hint: 'Une opération cochée ou ses pièces ont changé.' }
+  const toBuy = splitShopping(chat).active.filter((i) => !i.bought).length
   if (toBuy > 0) return { stage: 'shopping', label: `Acheter les ${toBuy} articles restants`, hint: 'Coche-les au fur et à mesure.' }
   const missing = chat.techPlan.operations.filter((o) => o.selected && !chat.guides[o.id]).length
   if (missing > 0) return { stage: 'diy', label: 'Ouvrir les notices et attaquer', hint: `${missing} notice${missing > 1 ? 's' : ''} à rédiger par le Prof.` }
@@ -78,7 +92,8 @@ export function toDetail(chat: ChatRecord): ChatDetail {
     functionalPlan: chat.functionalPlan,
     techPlan: chat.techPlan,
     techTotals: chat.techPlan ? techTotals(chat.techPlan, chat.budgetEur) : null,
-    shopping: chat.shopping,
+    shopping: chat.shopping && { ...chat.shopping, items: splitShopping(chat).active },
+    shoppingSetAside: splitShopping(chat).setAside,
     shoppingTotals: shoppingTotals(chat),
     guides: chat.guides,
     stale: staleness(chat),

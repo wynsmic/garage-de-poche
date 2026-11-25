@@ -128,8 +128,8 @@ export interface TechPlan {
   version: number
   generatedAt: IsoDate
   basedOnFunctionalVersion: number
-  /** Incrémenté à chaque (dé)sélection d'opération : sert à détecter une liste de courses périmée. */
-  selectionRevision: number
+  /** Incrémenté quand les pièces ou le coût d'une opération changent (contestation) : la liste de courses est alors à revoir. */
+  partsRevision: number
   strategy: string
   reviewNotes: string[]
   operations: Operation[]
@@ -169,7 +169,9 @@ export interface ShoppingList {
   version: number
   generatedAt: IsoDate
   basedOnTechVersion: number
-  basedOnSelectionRevision: number
+  basedOnPartsRevision: number
+  /** Opérations cochées au moment où la liste a été préparée. */
+  coveredOperationIds: Id[]
   summary: string
   items: ShoppingItem[]
   warnings: string[]
@@ -234,7 +236,10 @@ export interface ChatDetail extends ChatSummary {
   functionalPlan: FunctionalPlan | null
   techPlan: TechPlan | null
   techTotals: TechTotals | null
+  /** Liste de courses limitée aux articles des opérations cochées. */
   shopping: ShoppingList | null
+  /** Articles mis de côté car toutes leurs opérations sont décochées ; ils reviennent si on les recoche. */
+  shoppingSetAside: ShoppingItem[]
   shoppingTotals: ShoppingTotals | null
   guides: Record<Id, DiyGuide>
   stale: Staleness

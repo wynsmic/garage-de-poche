@@ -52,7 +52,7 @@ export function ShoppingTab({ chat, onNext }: { chat: ChatDetail; onNext: () => 
       {agent.error && <ErrorNote message={agent.error} onClose={agent.clearError} />}
       {chat.stale.shopping && (
         <StaleNote action={<Button icon="refresh" onClick={generate}>Mettre à jour</Button>}>
-          Les opérations cochées ont changé depuis cette liste.
+          Tu as coché une opération (ou modifié ses pièces) que l’Acheteur n’a pas encore traitée.
         </StaleNote>
       )}
 
@@ -102,6 +102,25 @@ export function ShoppingTab({ chat, onNext }: { chat: ChatDetail; onNext: () => 
           </ul>
         </section>
       ))}
+
+      {chat.shoppingSetAside.length > 0 && (
+        <details className="set-aside">
+          <summary>
+            Mis de côté ({chat.shoppingSetAside.length}) · opérations décochées dans le plan
+          </summary>
+          <p className="small">Ces articles ne comptent plus dans le total. Recoche l’opération dans le Plan d’action pour les remettre dans la liste.</p>
+          <ul>
+            {chat.shoppingSetAside.map((item) => (
+              <li key={item.id}>
+                <span>
+                  {item.name} <span className="small">· {item.operationIds.map(opTitle).join(', ')}</span>
+                </span>
+                <span className="mono">{item.priceEur === null ? '—' : euro(item.priceEur, 2)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       <div className="next-row">
         <Button variant="primary" onClick={onNext}>
