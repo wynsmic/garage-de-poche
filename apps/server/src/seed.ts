@@ -189,7 +189,7 @@ function item(
   priceNote: string,
   compatibility: string,
 ): ShoppingItem {
-  return { id: newId(), operationIds, kind, name, brand, reference, oeReference, quality, merchant, url, priceEur, priceNote, compatibility, bought: false, origin: 'agent', verdict: null, previousOffer: null, addedBy: 'plan', section: null, subsection: null }
+  return { id: newId(), operationIds, kind, name, brand, reference, oeReference, quality, merchant, url, priceEur, priceNote, compatibility, bought: false, skipped: false, origin: 'agent', verdict: null, previousOffer: null, addedBy: 'plan', section: null, subsection: null }
 }
 
 /** Décomposition des coûts des opérations de départ (estimations établies à la main). */

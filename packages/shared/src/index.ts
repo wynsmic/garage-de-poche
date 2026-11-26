@@ -202,6 +202,8 @@ export interface ShoppingItem {
   priceNote: string
   compatibility: string
   bought: boolean
+  /** Le propriétaire ne l'achètera pas : hors total, réduit au minimum. */
+  skipped: boolean
   origin: OfferOrigin
   verdict: CompatVerdict | null
   /** Offre remplacée, pour pouvoir revenir en arrière. */

@@ -190,6 +190,7 @@ function subsections(items: ShoppingItem[]): [string | null, ShoppingItem[]][] {
 
 function ShopGroup({ name, items, extra, open, onToggle, children }: { name: string; items: ShoppingItem[]; extra: boolean; open: boolean; onToggle: () => void; children: ReactNode }) {
   const bought = items.filter((i) => i.bought).length
+  const skipped = items.filter((i) => i.skipped).length
   return (
     <section className={`shop-group phase ${open ? '' : 'is-collapsed'}`}>
       <button type="button" className="phase-head phase-toggle" aria-expanded={open} onClick={onToggle}>
@@ -199,8 +200,9 @@ function ShopGroup({ name, items, extra, open, onToggle, children }: { name: str
         <span className="small muted phase-count">
           {items.length} article{items.length > 1 ? 's' : ''}
           {bought > 0 && ` · ${bought} acheté${bought > 1 ? 's' : ''}`}
+          {skipped > 0 && ` · ${skipped} écarté${skipped > 1 ? 's' : ''}`}
         </span>
-        <span className="mono muted">{euro(items.reduce((t, i) => t + (i.priceEur ?? 0), 0), 2)}</span>
+        <span className="mono muted">{euro(items.filter((i) => !i.skipped).reduce((t, i) => t + (i.priceEur ?? 0), 0), 2)}</span>
         <span className="phase-chevron">
           <Icon name="chevron" size={16} />
         </span>

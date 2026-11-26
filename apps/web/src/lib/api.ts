@@ -57,8 +57,8 @@ export const api = {
     remove: (id: string) => request<void>(`/chats/${id}`, { method: 'DELETE' }),
     selectOperation: (id: string, opId: string, selected: boolean) =>
       request<ChatDetail>(`/chats/${id}/operations/${opId}`, json('PATCH', { selected })),
-    markBought: (id: string, itemId: string, bought: boolean) =>
-      request<ChatDetail>(`/chats/${id}/shopping/${itemId}`, json('PATCH', { bought })),
+    updateItem: (id: string, itemId: string, patch: { bought?: boolean; skipped?: boolean }) =>
+      request<ChatDetail>(`/chats/${id}/shopping/${itemId}`, json('PATCH', patch)),
     revertOffer: (id: string, itemId: string) => request<ChatDetail>(`/chats/${id}/shopping/${itemId}/revert`, { method: 'POST' }),
     removeItem: (id: string, itemId: string) => request<ChatDetail>(`/chats/${id}/shopping/${itemId}`, { method: 'DELETE' }),
   },

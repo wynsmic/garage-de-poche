@@ -41,6 +41,7 @@ export async function runShopper(car: Car, chat: ChatRecord, onStatus: (t: strin
       id: newId(),
       operationIds: i.operationIds.filter((id) => validIds.has(id)),
       bought: false,
+      skipped: false,
       origin: 'agent' as const,
       verdict: null,
       previousOffer: null,
@@ -62,5 +63,9 @@ export function keepExtras(previous: ChatRecord['shopping'], next: ShoppingList,
       const ops = i.operationIds.filter((id) => operationIds.has(id))
       return ops.length || !i.operationIds.length ? { ...i, operationIds: ops } : { ...i, operationIds: [], section: i.section ?? 'En plus' }
     })
-  return { ...next, items: [...next.items, ...extras] }
+  // Un article écarté par le propriétaire reste écarté s'il revient à l'identique.
+  const key = (i: { name: string; reference: string }) => `${i.reference.trim().toLowerCase()}|${i.name.trim().toLowerCase()}`
+  const skipped = new Set((previous?.items ?? []).filter((i) => i.skipped && i.addedBy === 'plan').map(key))
+  const items = next.items.map((i) => (skipped.has(key(i)) ? { ...i, skipped: true } : i))
+  return { ...next, items: [...items, ...extras] }
 }

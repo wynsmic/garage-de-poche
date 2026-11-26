@@ -28,7 +28,7 @@ export function splitShopping(chat: ChatRecord): { active: ShoppingItem[]; setAs
 
 export function shoppingTotals(chat: ChatRecord): ShoppingTotals | null {
   if (!chat.shopping) return null
-  const items = splitShopping(chat).active
+  const items = splitShopping(chat).active.filter((i) => !i.skipped)
   return {
     totalEur: round(items.reduce((t, i) => t + (i.priceEur ?? 0), 0)),
     boughtEur: round(items.filter((i) => i.bought).reduce((t, i) => t + (i.priceEur ?? 0), 0)),
@@ -72,7 +72,7 @@ export function nextAction(chat: ChatRecord): NextAction {
   if (totals.remainingEur < 0) return { stage: 'plan', label: 'Revenir dans le budget', hint: 'Décoche une opération ou augmente le budget.' }
   if (!chat.shopping) return { stage: 'shopping', label: 'Préparer la liste de courses', hint: 'Les bonnes pièces, chez des marchands sérieux.' }
   if (stale.shopping) return { stage: 'shopping', label: 'Mettre à jour la liste de courses', hint: 'Une opération cochée ou ses pièces ont changé.' }
-  const toBuy = splitShopping(chat).active.filter((i) => !i.bought).length
+  const toBuy = splitShopping(chat).active.filter((i) => !i.bought && !i.skipped).length
   if (toBuy > 0) return { stage: 'shopping', label: `Acheter les ${toBuy} articles restants`, hint: 'Coche-les au fur et à mesure.' }
   const missing = chat.techPlan.operations.filter((o) => o.selected && !chat.guides[o.id]).length
   if (missing > 0) return { stage: 'diy', label: 'Ouvrir les notices et attaquer', hint: `${missing} notice${missing > 1 ? 's' : ''} à rédiger par le Prof.` }

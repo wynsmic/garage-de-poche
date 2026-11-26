@@ -72,7 +72,7 @@ export function shoppingListText(chat: ChatRecord): string {
     `Synthèse : ${list.summary}`,
     ...items.map(
       (i) =>
-        `- ${i.bought ? '[acheté] ' : ''}${i.name} · ${i.brand} ${i.reference}${i.oeReference ? ` (OE ${i.oeReference})` : ''} · ${i.merchant} · ${i.priceEur ?? '?'} €` +
+        `- ${i.bought ? '[acheté] ' : ''}${i.skipped ? '[écarté par le propriétaire, ne l’achètera pas] ' : ''}${i.name} · ${i.brand} ${i.reference}${i.oeReference ? ` (OE ${i.oeReference})` : ''} · ${i.merchant} · ${i.priceEur ?? '?'} €` +
         `${i.url ? ` · ${i.url}` : ''} · pour ${i.operationIds.join(', ') || (i.section ? `section « ${i.section} »` : 'divers')}` +
         `${i.subsection ? ` › ${i.subsection}` : ''}${i.addedBy === 'seller' ? ' · ajouté en plus' : ''}\n  Compatibilité : ${i.compatibility}`,
     ),

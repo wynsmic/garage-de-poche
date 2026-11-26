@@ -3,7 +3,7 @@ import type { ChatDetail, CompatVerdict, PartQuality, ShoppingItem } from '@gara
 import { Badge, ErrorNote, Icon, type Tone } from '../../components/ui'
 import { agentRoutes } from '../../lib/api'
 import { euro } from '../../lib/format'
-import { useRemoveItem, useRevertOffer } from '../../lib/queries'
+import { useRemoveItem, useRevertOffer, useSkipItem } from '../../lib/queries'
 import { useAgentRun } from '../../lib/useAgentRun'
 import { useToast } from '../../lib/toast'
 
@@ -49,6 +49,7 @@ export function ItemRow({
   const linkAgent = useAgentRun(agentRoutes.ownLink(chat.id, item.id))
   const revert = useRevertOffer(chat.id)
   const remove = useRemoveItem(chat.id)
+  const skip = useSkipItem(chat.id)
   const toast = useToast()
   const busy = agent.running || linkAgent.running || revert.isPending || remove.isPending
   const working = agent.running || linkAgent.running
@@ -81,8 +82,31 @@ export function ItemRow({
     }
   }
 
+  const skipDot = (
+    <button
+      type="button"
+      className="skip-dot"
+      aria-pressed={item.skipped}
+      title={item.skipped ? 'Remettre dans la liste' : 'Je ne l’achèterai pas'}
+      aria-label={item.skipped ? `Remettre ${item.name} dans la liste` : `Ne pas acheter ${item.name}`}
+      disabled={busy}
+      onClick={() => skip.mutate({ itemId: item.id, skipped: !item.skipped }, { onSuccess: () => toast(item.skipped ? `${item.name} : remis dans la liste` : `${item.name} : ne sera pas acheté`) })}
+    />
+  )
+
+  // Écarté : réduit au minimum et grisé, hors total.
+  if (item.skipped)
+    return (
+      <li className="item skipped">
+        <span className="skipped-name">{item.name}</span>
+        <span className="mono small skipped-price">{item.priceEur === null ? '—' : euro(item.priceEur, 2)}</span>
+        {skipDot}
+      </li>
+    )
+
   return (
     <li className={`item ${item.bought ? 'bought' : ''} ${compact ? 'compact' : ''}`}>
+      {skipDot}
       <input type="checkbox" id={`it-${item.id}`} checked={item.bought} onChange={(e) => onBought(e.target.checked)} aria-label="Acheté" />
       <div className="item-body">
         <label htmlFor={`it-${item.id}`} className="item-name">

@@ -93,9 +93,22 @@ export const useSelectOperation = (chatId: string) =>
 export const useMarkBought = (chatId: string) =>
   useOptimisticChat(
     chatId,
-    ({ itemId, bought }: { itemId: string; bought: boolean }) => api.chats.markBought(chatId, itemId, bought),
+    ({ itemId, bought }: { itemId: string; bought: boolean }) => api.chats.updateItem(chatId, itemId, { bought }),
     (chat, { itemId, bought }) =>
-      chat.shopping ? { ...chat, shopping: { ...chat.shopping, items: chat.shopping.items.map((i) => (i.id === itemId ? { ...i, bought } : i)) } } : chat,
+      chat.shopping
+        ? { ...chat, shopping: { ...chat.shopping, items: chat.shopping.items.map((i) => (i.id === itemId ? { ...i, bought, skipped: bought ? false : i.skipped } : i)) } }
+        : chat,
+  )
+
+/** Écarte un article (on ne l'achètera pas) ou le remet dans la liste. */
+export const useSkipItem = (chatId: string) =>
+  useOptimisticChat(
+    chatId,
+    ({ itemId, skipped }: { itemId: string; skipped: boolean }) => api.chats.updateItem(chatId, itemId, { skipped }),
+    (chat, { itemId, skipped }) =>
+      chat.shopping
+        ? { ...chat, shopping: { ...chat.shopping, items: chat.shopping.items.map((i) => (i.id === itemId ? { ...i, skipped, bought: skipped ? false : i.bought } : i)) } }
+        : chat,
   )
 
 /** Revient à l'offre précédente d'un article. */

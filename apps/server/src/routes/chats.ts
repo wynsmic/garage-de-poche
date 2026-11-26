@@ -18,7 +18,9 @@ import { agentStream, BadRequestError, parseBody } from './http'
 const patchSchema = z.object({ title: z.string().min(1).optional(), budgetEur: z.number().nonnegative().optional() })
 const messageSchema = z.object({ content: z.string().trim().min(1) })
 const selectSchema = z.object({ selected: z.boolean() })
-const boughtSchema = z.object({ bought: z.boolean() })
+const itemPatchSchema = z
+  .object({ bought: z.boolean().optional(), skipped: z.boolean().optional() })
+  .refine((v) => v.bought !== undefined || v.skipped !== undefined, 'bought ou skipped attendu')
 const ownLinkSchema = z.object({
   url: z
     .string()
@@ -143,11 +145,14 @@ export function chatRoutes(repos: Repositories) {
       }),
     )
     .patch('/:id/shopping/:itemId', async (c) => {
-      const { bought } = await parseBody(c, boughtSchema)
+      const patch = await parseBody(c, itemPatchSchema)
       const chat = await repos.chats.mutate(c.req.param('id'), (chat) => {
-        const item = chat.shopping?.items.find((i) => i.id === c.req.param('itemId'))
-        if (!item) throw new NotFoundError('Article introuvable')
-        item.bought = bought
+        const item = findItem(chat, c.req.param('itemId'))
+        if (patch.bought !== undefined) item.bought = patch.bought
+        if (patch.skipped !== undefined) item.skipped = patch.skipped
+        // Écarté et acheté s'excluent.
+        if (patch.skipped) item.bought = false
+        if (patch.bought) item.skipped = false
       })
       return c.json(toDetail(chat))
     })
@@ -186,6 +191,7 @@ export function chatRoutes(repos: Repositories) {
                 subsection: subsection?.trim() || null,
                 addedBy: 'seller' as const,
                 bought: false,
+                skipped: false,
                 origin: 'agent' as const,
                 verdict: null,
                 previousOffer: null,

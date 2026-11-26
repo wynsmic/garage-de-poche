@@ -557,3 +557,13 @@ input[type='checkbox']:checked::after { opacity: 1; }
 .shop-sub h4 { margin: 4px 0 0 4px; }
 .item.compact { padding: 10px 22px; gap: 12px; }
 .item.compact .item-side { display: flex; flex-direction: row; align-items: center; gap: 12px; }
+
+/* Article écarté : point rouge en haut à droite ; une fois écarté, une seule ligne grisée */
+.item { position: relative; }
+.skip-dot { position: absolute; top: 8px; right: 8px; width: 12px; height: 12px; padding: 0; border-radius: 50%; border: 2px solid var(--bad); background: transparent; cursor: pointer; opacity: 0.55; transition: opacity 0.15s, background 0.15s, transform 0.15s; }
+.skip-dot:hover, .skip-dot:focus-visible { opacity: 1; background: var(--bad); transform: scale(1.15); }
+.skip-dot:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.skip-dot[aria-pressed='true'] { background: var(--bad); opacity: 1; top: 50%; margin-top: -6px; }
+.item.skipped { display: flex; align-items: center; gap: 12px; padding: 6px 40px 6px 22px; background: var(--surface-2); color: var(--muted); }
+.item.skipped .skipped-name { flex: 1; font-size: 0.85rem; text-decoration: line-through; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item.skipped .skipped-price { text-decoration: line-through; }
