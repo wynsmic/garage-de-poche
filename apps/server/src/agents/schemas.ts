@@ -80,6 +80,20 @@ export const alternativeSchema = z.object({
   }),
 })
 
+export const linkCheckSchema = z.object({
+  verdict: z.enum(['compatible', 'uncertain', 'incompatible']).describe('Compatibilité du produit de la page avec le véhicule ET avec le besoin de l’article'),
+  message: z.string().describe('2 à 3 phrases au propriétaire, commençant par « Compatible : », « À vérifier : » ou « Incompatible : » : sur quoi il repose (référence, dimensions, liste de compatibilité de la page), ce qu’il reste à vérifier'),
+  product: z.object({
+    name: z.string(),
+    brand: z.string(),
+    reference: z.string(),
+    quality: z.enum(['oe', 'premium', 'standard']),
+    merchant: z.string().describe('Nom du marchand'),
+    priceEur: z.number().nullable().describe('Prix TTC relevé sur la page, null si introuvable'),
+    priceNote: z.string().describe('Origine du prix et disponibilité constatée (en stock, rupture, délai)'),
+  }),
+})
+
 export const guideSchema = z.object({
   durationMin: z.number().int(),
   safety: z.array(z.string()),

@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import type { ChatDetail, OfferOrigin, PartQuality, ShoppingItem } from '@garage/shared'
+import type { ChatDetail, CompatVerdict, PartQuality, ShoppingItem } from '@garage/shared'
 import { Badge, ErrorNote, Icon, type Tone } from '../../components/ui'
 import { agentRoutes } from '../../lib/api'
 import { euro } from '../../lib/format'
-import { useOwnLink, useRevertOffer } from '../../lib/queries'
+import { useRevertOffer } from '../../lib/queries'
 import { useAgentRun } from '../../lib/useAgentRun'
 import { useToast } from '../../lib/toast'
 
@@ -13,10 +13,16 @@ const QUALITY: Record<PartQuality, { label: string; tone: Tone }> = {
   standard: { label: 'Standard', tone: 'neutral' },
 }
 
-const ORIGIN: Record<OfferOrigin, { label: string; tone: Tone } | null> = {
-  agent: null,
-  alternative: { label: 'Alternative', tone: 'neutral' },
-  owner: { label: 'Ton lien', tone: 'warn' },
+const VERDICT: Record<CompatVerdict, { label: string; tone: Tone }> = {
+  compatible: { label: 'Ton lien · compatible', tone: 'ok' },
+  uncertain: { label: 'Ton lien · à vérifier', tone: 'warn' },
+  incompatible: { label: 'Ton lien · incompatible', tone: 'bad' },
+}
+
+function originBadge(item: ShoppingItem) {
+  if (item.origin === 'alternative') return { label: 'Alternative', tone: 'neutral' as Tone }
+  if (item.origin === 'owner') return item.verdict ? VERDICT[item.verdict] : { label: 'Ton lien', tone: 'warn' as Tone }
+  return null
 }
 
 type Panel = null | 'link' | 'alternative'
@@ -37,9 +43,10 @@ export function ItemRow({
 }) {
   const [panel, setPanel] = useState<Panel>(null)
   const agent = useAgentRun(agentRoutes.alternative(chat.id, item.id))
+  const linkAgent = useAgentRun(agentRoutes.ownLink(chat.id, item.id))
   const revert = useRevertOffer(chat.id)
   const toast = useToast()
-  const busy = agent.running || revert.isPending
+  const busy = agent.running || linkAgent.running || revert.isPending
 
   const findAlternative = async (note: string) => {
     let message = ''
@@ -55,13 +62,27 @@ export function ItemRow({
     }
   }
 
+  const checkLink = async (url: string, note: string) => {
+    let message = ''
+    const ok = await linkAgent.run({
+      body: note ? { url, note } : { url },
+      onEvent: (e) => {
+        if (e.type === 'status') message = e.text
+      },
+    })
+    if (ok) {
+      setPanel(null)
+      toast(message || 'Lien vérifié', 'info')
+    }
+  }
+
   return (
     <li className={`item ${item.bought ? 'bought' : ''}`}>
       <input type="checkbox" id={`it-${item.id}`} checked={item.bought} onChange={(e) => onBought(e.target.checked)} aria-label="Acheté" />
       <div className="item-body">
         <label htmlFor={`it-${item.id}`} className="item-name">
           {item.name} <Badge tone={QUALITY[item.quality].tone}>{QUALITY[item.quality].label}</Badge>
-          {ORIGIN[item.origin] && <Badge tone={ORIGIN[item.origin]!.tone}>{ORIGIN[item.origin]!.label}</Badge>}
+          {originBadge(item) && <Badge tone={originBadge(item)!.tone}>{originBadge(item)!.label}</Badge>}
         </label>
         <span className="mono small">
           {item.brand} · {item.reference}
@@ -72,9 +93,10 @@ export function ItemRow({
 
         {!item.bought && (
           <div className="item-actions">
-            {agent.running ? (
+            {agent.running || linkAgent.running ? (
               <span className="challenge-running">
-                <span className="spinner" /> {agent.log.at(-1) ?? 'L’Acheteur cherche un équivalent…'}
+                <span className="spinner" />{' '}
+                {agent.running ? (agent.log.at(-1) ?? 'L’Acheteur cherche un équivalent…') : (linkAgent.log.at(-1) ?? 'L’Acheteur lit ta page…')}
               </span>
             ) : (
               <>
@@ -100,13 +122,14 @@ export function ItemRow({
           </div>
         )}
         {agent.error && <ErrorNote message={agent.error} onClose={agent.clearError} />}
+        {linkAgent.error && <ErrorNote message={linkAgent.error} onClose={linkAgent.clearError} />}
         {panel === 'alternative' && !agent.running && <AlternativeForm onSubmit={findAlternative} onCancel={() => setPanel(null)} />}
-        {panel === 'link' && <OwnLinkForm chatId={chat.id} item={item} onDone={() => setPanel(null)} />}
+        {panel === 'link' && !linkAgent.running && <OwnLinkForm item={item} onSubmit={checkLink} onCancel={() => setPanel(null)} />}
       </div>
       <div className="item-side">
         <b className="mono">{item.priceEur === null ? '—' : euro(item.priceEur, 2)}</b>
         <span className={`provenance ${item.url ? 'verified' : 'estimate'}`} title={item.priceNote}>
-          {item.url ? <Icon name="check" size={12} /> : '≈'} {item.origin === 'owner' ? 'Ton prix' : item.url ? 'Prix relevé' : 'Estimation'}
+          {item.url ? <Icon name="check" size={12} /> : '≈'} {item.url && item.priceEur !== null ? 'Prix relevé' : 'Estimation'}
         </span>
         {item.url ? (
           <a href={item.url} target="_blank" rel="noopener noreferrer" className="shop-link">
@@ -146,50 +169,30 @@ function AlternativeForm({ onSubmit, onCancel }: { onSubmit: (note: string) => v
   )
 }
 
-function OwnLinkForm({ chatId, item, onDone }: { chatId: string; item: ShoppingItem; onDone: () => void }) {
-  const save = useOwnLink(chatId)
-  const toast = useToast()
+function OwnLinkForm({ item, onSubmit, onCancel }: { item: ShoppingItem; onSubmit: (url: string, note: string) => void; onCancel: () => void }) {
   const [url, setUrl] = useState('')
-  const [price, setPrice] = useState('')
-  const [name, setName] = useState('')
+  const [note, setNote] = useState('')
   return (
     <form
       className="item-panel"
       onSubmit={(e) => {
         e.preventDefault()
-        const priceEur = price.trim() === '' ? null : Number(price.replace(',', '.'))
-        save.mutate(
-          { itemId: item.id, url: url.trim(), priceEur: Number.isFinite(priceEur) ? priceEur : null, name: name.trim() || undefined },
-          {
-            onSuccess: () => {
-              toast('Ton lien remplace l’offre de l’Acheteur')
-              onDone()
-            },
-          },
-        )
+        onSubmit(url.trim(), note.trim())
       }}
     >
-      {save.error && <ErrorNote message={(save.error as Error).message} onClose={() => save.reset()} />}
-      <div className="item-panel-fields">
-        <label className="small muted wide">
-          Lien du produit
-          <input type="url" required value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
-        </label>
-        <label className="small muted">
-          Prix (€)
-          <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="facultatif" />
-        </label>
-        <label className="small muted">
-          Nom du produit
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={item.name} />
-        </label>
-      </div>
-      <p className="small muted">Vérifie la compatibilité sur la page : référence d’origine {item.oeReference ?? item.reference}.</p>
+      <label className="small muted">
+        Colle le lien du produit : l’Acheteur lit la page, relève le prix et te dit s’il est compatible avec ta voiture (référence d’origine {item.oeReference ?? item.reference}).
+        <input type="url" required autoFocus value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
+      </label>
+      <label className="small muted">
+        Une précision ? (facultatif)
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="ex. : c’est la version 16,5 cm, ça rentre ?" />
+      </label>
       <div className="row">
-        <button type="submit" className="btn btn-primary" disabled={save.isPending}>
-          Utiliser ce lien
+        <button type="submit" className="btn btn-primary">
+          Vérifier et utiliser ce lien
         </button>
-        <button type="button" className="btn btn-ghost" onClick={onDone}>
+        <button type="button" className="btn btn-ghost" onClick={onCancel}>
           Annuler
         </button>
       </div>

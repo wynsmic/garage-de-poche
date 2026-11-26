@@ -98,15 +98,6 @@ export const useMarkBought = (chatId: string) =>
       chat.shopping ? { ...chat, shopping: { ...chat.shopping, items: chat.shopping.items.map((i) => (i.id === itemId ? { ...i, bought } : i)) } } : chat,
   )
 
-/** Remplace l'offre d'un article par un lien choisi par le propriétaire. */
-export function useOwnLink(chatId: string) {
-  const store = useStoreChat()
-  return useMutation({
-    mutationFn: ({ itemId, ...input }: { itemId: string; url: string; priceEur: number | null; name?: string }) => api.chats.setOwnLink(chatId, itemId, input),
-    onSuccess: store,
-  })
-}
-
 /** Revient à l'offre précédente d'un article. */
 export function useRevertOffer(chatId: string) {
   const store = useStoreChat()

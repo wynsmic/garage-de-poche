@@ -170,7 +170,11 @@ export interface ItemOffer {
   priceNote: string
   compatibility: string
   origin: OfferOrigin
+  /** Verdict de compatibilité quand l'offre vient d'un lien du propriétaire (vérifié par l'Acheteur). */
+  verdict: CompatVerdict | null
 }
+
+export type CompatVerdict = 'compatible' | 'uncertain' | 'incompatible'
 
 /** agent : proposé par l'Acheteur ; alternative : équivalent trouvé à la demande ; owner : lien collé par le propriétaire. */
 export type OfferOrigin = 'agent' | 'alternative' | 'owner'
@@ -191,6 +195,7 @@ export interface ShoppingItem {
   compatibility: string
   bought: boolean
   origin: OfferOrigin
+  verdict: CompatVerdict | null
   /** Offre remplacée, pour pouvoir revenir en arrière. */
   previousOffer: ItemOffer | null
 }

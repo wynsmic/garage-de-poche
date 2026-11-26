@@ -10,7 +10,7 @@ export async function migrate(store: Store<Db>) {
     c.techPlan?.operations.some((o) => o.challenges === undefined || o.costDetail === undefined || (!o.costDetail && isSeedPlan(c.techPlan?.generatedAt))),
   )
   const needsShopping = db.chats.some((c) => (c.techPlan && (c.techPlan as { partsRevision?: number }).partsRevision === undefined) || (c.shopping && !c.shopping.coveredOperationIds))
-  const needsCars = db.cars.some((c) => c.registrationDoc === undefined) || db.chats.some((c) => c.shopping?.items.some((i) => i.origin === undefined))
+  const needsCars = db.cars.some((c) => c.registrationDoc === undefined) || db.chats.some((c) => c.shopping?.items.some((i) => i.origin === undefined || i.verdict === undefined))
   if (!needs && !needsShopping && !needsCars) return
   await store.update((data) => {
     for (const car of data.cars) car.registrationDoc ??= null
@@ -18,6 +18,8 @@ export async function migrate(store: Store<Db>) {
       for (const item of chat.shopping?.items ?? []) {
         item.origin ??= 'agent'
         item.previousOffer ??= null
+        item.verdict ??= null
+        if (item.previousOffer) item.previousOffer.verdict ??= null
       }
     for (const chat of data.chats) {
       // Ancien compteur de (dé)sélection remplacé par un compteur de pièces + opérations couvertes.

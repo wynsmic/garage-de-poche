@@ -5,9 +5,12 @@ import { runInstructor } from '../agents/instructor'
 import { runShopper } from '../agents/shopper'
 import { runChallenge } from '../agents/challenger'
 import { runAlternative } from '../agents/alternative'
+import { runLinkCheck } from '../agents/linkChecker'
+import { assertPublicUrl } from '../domain/pageReader'
+import { AgentError } from '../ai/llm'
 import { runTechPlanner } from '../agents/techPlanner'
 import { toDetail } from '../domain/views'
-import { currentOffer, merchantFromUrl } from '../domain/offers'
+import { currentOffer } from '../domain/offers'
 import { newId, NotFoundError, type ChatRecord, type Repositories } from '../storage/repositories'
 import { agentStream, parseBody } from './http'
 
@@ -16,9 +19,18 @@ const messageSchema = z.object({ content: z.string().trim().min(1) })
 const selectSchema = z.object({ selected: z.boolean() })
 const boughtSchema = z.object({ bought: z.boolean() })
 const ownLinkSchema = z.object({
-  url: z.string().trim().url('Lien invalide').refine((u) => /^https?:\/\//.test(u), 'Lien http(s) attendu'),
-  priceEur: z.number().nonnegative().nullable().optional(),
-  name: z.string().trim().max(200).optional(),
+  url: z
+    .string()
+    .trim()
+    .url('Lien invalide')
+    .refine((u) => {
+      try {
+        return !!assertPublicUrl(u)
+      } catch {
+        return false
+      }
+    }, 'Lien http(s) public attendu'),
+  note: z.string().trim().max(500).optional(),
 })
 /** Article de la liste, ou 404. */
 function findItem(chat: ChatRecord, itemId: string) {
@@ -138,22 +150,29 @@ export function chatRoutes(repos: Repositories) {
     })
 
     /* Remplacer l'offre d'un article : lien du propriétaire, alternative de l'Acheteur, ou retour arrière. */
-    .put('/:id/shopping/:itemId/link', async (c) => {
-      const body = await parseBody(c, ownLinkSchema)
-      const chat = await repos.chats.mutate(c.req.param('id'), (chat) => {
-        const item = findItem(chat, c.req.param('itemId'))
-        Object.assign(item, {
-          previousOffer: currentOffer(item),
-          origin: 'owner',
-          name: body.name || item.name,
-          merchant: merchantFromUrl(body.url),
-          url: body.url,
-          priceEur: body.priceEur ?? null,
-          priceNote: 'Lien ajouté par toi',
-          compatibility: `À vérifier par toi sur la page (référence d’origine : ${item.oeReference ?? item.reference}).`,
+    .post('/:id/shopping/:itemId/link', async (c) => {
+      const { url, note } = await parseBody(c, ownLinkSchema)
+      return agentStream(c, async (emit) => {
+        const { chat, car } = await load(c.req.param('id'))
+        const itemId = c.req.param('itemId')
+        const check = await runLinkCheck(car, chat, itemId, url, note, (text) => void emit({ type: 'status', text }))
+        // Un produit incompatible ne remplace pas l'article : on explique pourquoi.
+        if (check.verdict === 'incompatible') throw new AgentError(check.message)
+        await emit({ type: 'status', text: check.message })
+        const updated = await repos.chats.mutate(chat.id, (ch) => {
+          const item = findItem(ch, itemId)
+          Object.assign(item, {
+            ...check.product,
+            url,
+            compatibility: check.message,
+            verdict: check.verdict,
+            previousOffer: currentOffer(item),
+            origin: 'owner',
+            bought: false,
+          })
         })
+        return toDetail(updated)
       })
-      return c.json(toDetail(chat))
     })
     .post('/:id/shopping/:itemId/alternative', async (c) => {
       const { note } = await parseBody(c, alternativeBodySchema)
@@ -164,7 +183,7 @@ export function chatRoutes(repos: Repositories) {
         await emit({ type: 'status', text: message })
         const updated = await repos.chats.mutate(chat.id, (ch) => {
           const item = findItem(ch, itemId)
-          Object.assign(item, { ...offer, previousOffer: currentOffer(item), origin: 'alternative', bought: false })
+          Object.assign(item, { ...offer, previousOffer: currentOffer(item), origin: 'alternative', verdict: null, bought: false })
         })
         return toDetail(updated)
       })

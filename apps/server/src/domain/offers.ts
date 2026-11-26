@@ -12,13 +12,5 @@ export const currentOffer = (i: ShoppingItem): ItemOffer => ({
   priceNote: i.priceNote,
   compatibility: i.compatibility,
   origin: i.origin,
+  verdict: i.verdict,
 })
-
-/** « www.oscaro.com » → « oscaro.com ». */
-export function merchantFromUrl(url: string) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '')
-  } catch {
-    return 'Lien perso'
-  }
-}

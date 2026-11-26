@@ -42,6 +42,7 @@ export async function runShopper(car: Car, chat: ChatRecord, onStatus: (t: strin
       operationIds: i.operationIds.filter((id) => validIds.has(id)),
       bought: false,
       origin: 'agent' as const,
+      verdict: null,
       previousOffer: null,
     })),
   }
