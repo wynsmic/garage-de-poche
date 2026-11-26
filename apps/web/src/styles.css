@@ -151,9 +151,10 @@ ul.plain { margin: 0; padding-left: 16px; display: grid; gap: 4px; }
 .sidebar-brand { display: grid; gap: 5px; padding: 2px 6px 4px; }
 .sidebar-brand span:last-child { font-size: 0.76rem; color: var(--muted); }
 .sidebar-car { display: flex; justify-content: space-between; gap: 8px; padding: 14px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--hair); box-shadow: var(--shadow); }
+.sidebar-car > div:first-child { min-width: 0; }
 .sidebar-car h2 { font-size: 1.15rem; margin: 4px 0 2px; }
 .sidebar-car p { font-size: 0.84rem; color: var(--muted); }
-.vin { display: flex; align-items: baseline; gap: 6px; margin-top: 6px; padding: 3px 7px; border: 1px solid var(--hair); border-radius: 7px; background: var(--surface-2); color: var(--ink); font: 500 0.76rem var(--f-mono); letter-spacing: 0.02em; cursor: copy; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.vin { display: inline-flex; align-items: baseline; gap: 6px; margin-top: 6px; padding: 3px 7px; border: 1px solid var(--hair); border-radius: 7px; background: var(--surface-2); color: var(--ink); font: 500 0.72rem var(--f-mono); letter-spacing: 0; white-space: nowrap; cursor: copy; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .vin span { font: 700 0.62rem var(--f-body); color: var(--muted); letter-spacing: 0.08em; }
 .vin:hover { border-color: var(--blue); }
 .doc-link { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; padding-left: 0; font-size: 0.82rem; }
