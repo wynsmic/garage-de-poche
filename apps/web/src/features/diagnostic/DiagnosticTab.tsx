@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import Markdown from 'react-markdown'
 import type { ChatDetail, FunctionalPlan, StepOwner, StepStatus } from '@garage/shared'
 import { Badge, ErrorNote, Icon, type Tone } from '../../components/ui'
 import { agentRoutes } from '../../lib/api'
 import { useAgentRun } from '../../lib/useAgentRun'
 import { member } from '../../lib/team'
 import { TeamAvatar } from '../../components/TeamAvatar'
+import { Bubble } from '../../components/Bubble'
 
 const STARTERS = [
   'Un voyant moteur s’est allumé',
@@ -74,10 +74,10 @@ export function DiagnosticTab({ chat, onNext }: { chat: ChatDetail; onNext: () =
             </div>
           )}
           {chat.messages.map((m) => (
-            <Bubble key={m.id} role={m.role} text={m.content} />
+            <Bubble key={m.id} role={m.role} text={m.content} agent="diagnostic" />
           ))}
-          {pending && <Bubble role="user" text={pending} />}
-          {pending && <Bubble role="assistant" text={streaming} typing={!streaming} />}
+          {pending && <Bubble role="user" text={pending} agent="diagnostic" />}
+          {pending && <Bubble role="assistant" text={streaming} typing={!streaming} agent="diagnostic" />}
         </div>
         {agent.error && <ErrorNote message={agent.error} onClose={agent.clearError} />}
         <form
@@ -164,16 +164,7 @@ const STATUS: Record<StepStatus, { label: string; tone: Tone }> = {
   dropped: { label: 'Abandonné', tone: 'bad' },
 }
 
-function Bubble({ role, text, typing }: { role: 'user' | 'assistant'; text: string; typing?: boolean }) {
-  return (
-    <div className={`bubble bubble-${role}`}>
-      {role === 'assistant' && <TeamAvatar m={member('diagnostic')} size="sm" />}
-      <div className="bubble-body">{typing ? <span className="typing"><i /><i /><i /></span> : <Markdown>{text}</Markdown>}</div>
-    </div>
-  )
-}
-
-function autoGrow(el: HTMLTextAreaElement) {
+export function autoGrow(el: HTMLTextAreaElement) {
   el.style.height = 'auto'
   el.style.height = `${Math.min(el.scrollHeight, 200)}px`
 }

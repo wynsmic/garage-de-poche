@@ -148,6 +148,7 @@ function humidityChat(carId: string): ChatRecord {
       ],
       items: shoppingItems,
     },
+    sellerMessages: [],
     guides: {},
   }
 }

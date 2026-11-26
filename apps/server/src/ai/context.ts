@@ -61,3 +61,20 @@ export function shoppingForOperation(chat: ChatRecord, operationId: string): str
   if (!items.length) return '(aucun article associé)'
   return items.map((i) => `- ${i.name} · ${i.brand} ${i.reference}${i.oeReference ? ` (OE ${i.oeReference})` : ''}`).join('\n')
 }
+
+/** Liste de courses telle que le propriétaire la voit (articles des opérations cochées), avec liens et prix. */
+export function shoppingListText(chat: ChatRecord): string {
+  const list = chat.shopping
+  if (!list) return '(pas encore de liste de courses)'
+  const selected = new Set(chat.techPlan?.operations.filter((o) => o.selected).map((o) => o.id) ?? [])
+  const items = list.items.filter((i) => !i.operationIds.length || i.operationIds.some((id) => selected.has(id)))
+  return [
+    `Synthèse : ${list.summary}`,
+    ...items.map(
+      (i) =>
+        `- ${i.bought ? '[acheté] ' : ''}${i.name} · ${i.brand} ${i.reference}${i.oeReference ? ` (OE ${i.oeReference})` : ''} · ${i.merchant} · ${i.priceEur ?? '?'} €` +
+        `${i.url ? ` · ${i.url}` : ''} · pour ${i.operationIds.join(', ') || 'divers'}\n  Compatibilité : ${i.compatibility}`,
+    ),
+    list.warnings.length ? `Points d’attention :\n${list.warnings.map((w) => `- ${w}`).join('\n')}` : '',
+  ].join('\n')
+}

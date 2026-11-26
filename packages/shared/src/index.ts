@@ -276,6 +276,8 @@ export interface ChatDetail extends ChatSummary {
   /** Articles mis de côté car toutes leurs opérations sont décochées ; ils reviennent si on les recoche. */
   shoppingSetAside: ShoppingItem[]
   shoppingTotals: ShoppingTotals | null
+  /** Questions posées à l'Acheteur, comme à un vendeur au comptoir. */
+  sellerMessages: ChatMessage[]
   guides: Record<Id, DiyGuide>
   stale: Staleness
 }

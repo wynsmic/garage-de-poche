@@ -32,8 +32,10 @@ export interface ChatTask<S extends z.ZodType> {
   context: string
   history: { role: 'user' | 'assistant'; content: string }[]
   effort: Effort
-  tool: { name: string; description: string; schema: S; run: (input: z.infer<S>) => Promise<string> }
+  tool?: { name: string; description: string; schema: S; run: (input: z.infer<S>) => Promise<string> }
+  webSearch?: { allowedDomains: string[]; maxSearches: number }
   onDelta: (text: string) => void
+  onStatus?: (text: string) => void
 }
 
 export interface LlmProvider {

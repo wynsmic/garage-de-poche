@@ -70,6 +70,7 @@ export const agentRoutes = {
   shopping: (chatId: string) => `/chats/${chatId}/shopping`,
   guide: (chatId: string, opId: string) => `/chats/${chatId}/guides/${opId}`,
   challenge: (chatId: string, opId: string) => `/chats/${chatId}/operations/${opId}/challenge`,
+  seller: (chatId: string) => `/chats/${chatId}/seller/messages`,
   ownLink: (chatId: string, itemId: string) => `/chats/${chatId}/shopping/${itemId}/link`,
   alternative: (chatId: string, itemId: string) => `/chats/${chatId}/shopping/${itemId}/alternative`,
 }

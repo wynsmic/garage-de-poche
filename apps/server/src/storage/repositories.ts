@@ -14,6 +14,7 @@ export interface ChatRecord {
   functionalPlan: FunctionalPlan | null
   techPlan: TechPlan | null
   shopping: ShoppingList | null
+  sellerMessages: ChatMessage[]
   guides: Record<Id, DiyGuide>
 }
 
@@ -95,6 +96,7 @@ export function createRepositories(store: Store<Db>) {
           functionalPlan: null,
           techPlan: null,
           shopping: null,
+          sellerMessages: [],
           guides: {},
         }
         db.chats.push(chat)

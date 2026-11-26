@@ -6,6 +6,7 @@ import { runShopper } from '../agents/shopper'
 import { runChallenge } from '../agents/challenger'
 import { runAlternative } from '../agents/alternative'
 import { runLinkCheck } from '../agents/linkChecker'
+import { runSeller } from '../agents/seller'
 import { assertPublicUrl } from '../domain/pageReader'
 import { AgentError } from '../ai/llm'
 import { runTechPlanner } from '../agents/techPlanner'
@@ -147,6 +148,31 @@ export function chatRoutes(repos: Repositories) {
         item.bought = bought
       })
       return c.json(toDetail(chat))
+    })
+
+    /* Questions à l'Acheteur, comme à un vendeur (flux) */
+    .post('/:id/seller/messages', async (c) => {
+      const id = c.req.param('id')
+      const { content } = await parseBody(c, messageSchema)
+      return agentStream(c, async (emit) => {
+        const userMessageId = newId()
+        const withUser = await repos.chats.mutate(id, (chat) => {
+          chat.sellerMessages.push({ id: userMessageId, role: 'user', content, createdAt: new Date().toISOString() })
+        })
+        const car = await repos.cars.get(withUser.carId)
+        const reply = await runSeller(car, withUser, {
+          onDelta: (text) => void emit({ type: 'delta', text }),
+          onStatus: (text) => void emit({ type: 'status', text }),
+        }).catch(async (err) => {
+          // Échec : on retire la question pour pouvoir la renvoyer sans doublon.
+          await repos.chats.mutate(id, (chat) => void (chat.sellerMessages = chat.sellerMessages.filter((m) => m.id !== userMessageId)))
+          throw err
+        })
+        const done = await repos.chats.mutate(id, (chat) => {
+          chat.sellerMessages.push({ id: newId(), role: 'assistant', content: reply, createdAt: new Date().toISOString() })
+        })
+        return toDetail(done)
+      })
     })
 
     /* Remplacer l'offre d'un article : lien du propriétaire, alternative de l'Acheteur, ou retour arrière. */

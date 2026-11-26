@@ -95,6 +95,7 @@ export function toDetail(chat: ChatRecord): ChatDetail {
     shopping: chat.shopping && { ...chat.shopping, items: splitShopping(chat).active },
     shoppingSetAside: splitShopping(chat).setAside,
     shoppingTotals: shoppingTotals(chat),
+    sellerMessages: chat.sellerMessages,
     guides: chat.guides,
     stale: staleness(chat),
   }

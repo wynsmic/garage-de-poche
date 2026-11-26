@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ChatDetail, ShoppingItem } from '@garage/shared'
 import { ItemRow } from './ItemRow'
+import { SellerChat } from './SellerChat'
 import { AgentProgress, Button, EmptyState, ErrorNote, Icon, StaleNote } from '../../components/ui'
 import { agentRoutes } from '../../lib/api'
 import { euro } from '../../lib/format'
@@ -78,6 +79,8 @@ export function ShoppingTab({ chat, onNext }: { chat: ChatDetail; onNext: () => 
           Relancer
         </Button>
       </div>
+
+      <SellerChat chat={chat} />
 
       {list.warnings.length > 0 && (
         <div className="note note-accent">

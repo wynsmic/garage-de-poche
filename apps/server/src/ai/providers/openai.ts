@@ -1,6 +1,6 @@
 import OpenAI from 'openai'
 import { zodResponsesFunction, zodTextFormat } from 'openai/helpers/zod'
-import type { ResponseInputContent, ResponseInputItem } from 'openai/resources/responses/responses'
+import type { ResponseInputContent, ResponseInputItem, ResponseOutputItem, Tool } from 'openai/resources/responses/responses'
 import type { z } from 'zod'
 import { AgentError, type Attachment, type ChatTask, type LlmProvider, type StructuredTask } from '../llm'
 
@@ -20,23 +20,12 @@ export function createOpenAiProvider(model: string): LlmProvider {
         instructions: task.system,
         reasoning: { effort: task.effort },
         input: [{ role: 'user', content: [...(task.attachments ?? []).map(toInput), { type: 'input_text', text: task.prompt }] }],
-        tools: task.webSearch
-          ? [
-              {
-                type: 'web_search',
-                filters: { allowed_domains: task.webSearch.allowedDomains },
-                user_location: { type: 'approximate', country: 'FR' },
-              },
-            ]
-          : [],
+        tools: task.webSearch ? [webSearchTool(task.webSearch.allowedDomains)] : [],
         text: { format: zodTextFormat(task.output.schema, task.output.name) },
       })
 
       for (const item of response.output) {
-        if (item.type === 'web_search_call' && item.action?.type === 'search') {
-          const queries = item.action.queries ?? (item.action.query ? [item.action.query] : [])
-          for (const q of queries) task.onStatus?.(`Recherche : « ${q} »`)
-        }
+        searchStatus(item, task.onStatus)
         if (item.type === 'message' && item.content.some((c) => c.type === 'refusal'))
           throw new AgentError(`${task.label} : la demande a été déclinée par le modèle.`)
       }
@@ -46,7 +35,10 @@ export function createOpenAiProvider(model: string): LlmProvider {
     },
 
     async runChat<S extends z.ZodType>(task: ChatTask<S>) {
-      const tool = zodResponsesFunction({ name: task.tool.name, description: task.tool.description, parameters: task.tool.schema })
+      const tools: Tool[] = [
+        ...(task.tool ? [zodResponsesFunction({ name: task.tool.name, description: task.tool.description, parameters: task.tool.schema })] : []),
+        ...(task.webSearch ? [webSearchTool(task.webSearch.allowedDomains)] : []),
+      ]
       let input: ResponseInputItem[] = task.history.map((m) => ({ role: m.role, content: m.content }))
       let previousResponseId: string | undefined
       let full = ''
@@ -58,13 +50,14 @@ export function createOpenAiProvider(model: string): LlmProvider {
           reasoning: { effort: task.effort },
           input,
           previous_response_id: previousResponseId,
-          tools: [tool],
+          tools,
         })
         for await (const event of stream) {
           if (event.type === 'response.output_text.delta') {
             full += event.delta
             task.onDelta(event.delta)
           }
+          if (event.type === 'response.output_item.done') searchStatus(event.item, task.onStatus)
         }
         const response = await stream.finalResponse()
         const calls = response.output.filter((o) => o.type === 'function_call')
@@ -73,8 +66,8 @@ export function createOpenAiProvider(model: string): LlmProvider {
         // Exécute les appels d'outil puis relance le modèle sur la même réponse.
         input = []
         for (const call of calls) {
-          const parsed = task.tool.schema.safeParse(safeJson(call.arguments))
-          const output = parsed.success ? await task.tool.run(parsed.data) : `Arguments invalides : ${parsed.error.message}`
+          const parsed = task.tool?.schema.safeParse(safeJson(call.arguments))
+          const output = !task.tool || !parsed ? 'Outil inconnu' : parsed.success ? await task.tool.run(parsed.data) : `Arguments invalides : ${parsed.error.message}`
           input.push({ type: 'function_call_output', call_id: call.call_id, output })
         }
         previousResponseId = response.id
@@ -109,4 +102,17 @@ function safeJson(s: string): unknown {
   } catch {
     return undefined
   }
+}
+
+const webSearchTool = (allowedDomains: string[]): Tool => ({
+  type: 'web_search',
+  filters: { allowed_domains: allowedDomains },
+  user_location: { type: 'approximate', country: 'FR' },
+})
+
+/** Remonte les requêtes de recherche web en statut lisible. */
+function searchStatus(item: ResponseOutputItem, onStatus?: (t: string) => void) {
+  if (item.type !== 'web_search_call' || item.action?.type !== 'search') return
+  const queries = item.action.queries ?? (item.action.query ? [item.action.query] : [])
+  for (const q of queries) onStatus?.(`Recherche : « ${q} »`)
 }
