@@ -4,6 +4,8 @@ import { shortDate } from '../lib/format'
 import { useCreateChat } from '../lib/queries'
 import { Wordmark } from './Brand'
 import { Icon } from './ui'
+import { RegistrationViewer } from './RegistrationViewer'
+import { useToast } from '../lib/toast'
 
 const STAGES: Stage[] = ['diagnostic', 'plan', 'shopping', 'diy']
 const STAGE_LABEL: Record<Stage, string> = { diagnostic: 'Diagnostic', plan: 'Plan technique', shopping: 'Courses', diy: 'Notices DIY' }
@@ -27,6 +29,8 @@ export function ChatSidebar({
   const create = useCreateChat(car.id)
   const [budget, setBudget] = useState(300)
   const [creating, setCreating] = useState(false)
+  const [viewingDoc, setViewingDoc] = useState(false)
+  const toast = useToast()
 
   const submit = async () => {
     const chat = await create.mutateAsync({ budgetEur: budget })
@@ -40,6 +44,7 @@ export function ChatSidebar({
         <Wordmark />
         <span>Toute l’équipe du garage dans ton ordi</span>
       </div>
+      {viewingDoc && <RegistrationViewer car={car} onClose={() => setViewingDoc(false)} />}
       <header className="sidebar-car">
         <div>
           <span className="eyebrow">{car.source === 'registration' ? 'Carte grise' : 'Saisie manuelle'}</span>
@@ -48,6 +53,21 @@ export function ChatSidebar({
             {car.make} {car.model} · {car.engine || car.version}
           </p>
           {car.mileageKm && <p className="mono">{car.mileageKm.toLocaleString('fr-FR')} km</p>}
+          {car.vin && (
+            <button
+              type="button"
+              className="vin"
+              title="Copier le numéro de série"
+              onClick={() => navigator.clipboard?.writeText(car.vin!).then(() => toast('VIN copié'), () => undefined)}
+            >
+              <span>VIN</span> {car.vin}
+            </button>
+          )}
+          {car.registrationDoc && (
+            <button type="button" className="link-btn doc-link" onClick={() => setViewingDoc(true)}>
+              <Icon name="book" size={14} /> Voir la carte grise
+            </button>
+          )}
         </div>
         <div className="sidebar-actions">
           <button type="button" className="icon-btn" onClick={onEditCar} aria-label="Modifier le véhicule" title="Modifier le véhicule">

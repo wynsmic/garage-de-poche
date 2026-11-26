@@ -28,7 +28,11 @@ export function useStoreChat() {
 export function useSaveCar() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, input }: { id?: string; input: CarInput }) => (id ? api.cars.update(id, input) : api.cars.create(input)),
+    /** Enregistre la fiche, puis range la carte grise jointe s'il y en a une. */
+    mutationFn: async ({ id, input, registrationFile }: { id?: string; input: CarInput; registrationFile?: File | null }) => {
+      const car = id ? await api.cars.update(id, input) : await api.cars.create(input)
+      return registrationFile ? api.cars.uploadRegistration(car.id, registrationFile) : car
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.cars }),
   })
 }

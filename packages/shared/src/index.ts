@@ -44,8 +44,18 @@ export interface CarInput extends CarFields {
   means: CarMeans
 }
 
+/** Document conservé localement (jamais envoyé aux agents une fois la lecture faite). */
+export interface StoredDocument {
+  fileName: string
+  mediaType: string
+  sizeBytes: number
+  uploadedAt: IsoDate
+}
+
 export interface Car extends CarInput {
   id: Id
+  /** Scan ou photo de la carte grise, servi par GET /api/cars/:id/registration. */
+  registrationDoc: StoredDocument | null
   createdAt: IsoDate
   updatedAt: IsoDate
 }

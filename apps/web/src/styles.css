@@ -153,6 +153,17 @@ ul.plain { margin: 0; padding-left: 16px; display: grid; gap: 4px; }
 .sidebar-car { display: flex; justify-content: space-between; gap: 8px; padding: 14px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--hair); box-shadow: var(--shadow); }
 .sidebar-car h2 { font-size: 1.15rem; margin: 4px 0 2px; }
 .sidebar-car p { font-size: 0.84rem; color: var(--muted); }
+.vin { display: flex; align-items: baseline; gap: 6px; margin-top: 6px; padding: 3px 7px; border: 1px solid var(--hair); border-radius: 7px; background: var(--surface-2); color: var(--ink); font: 500 0.76rem var(--f-mono); letter-spacing: 0.02em; cursor: copy; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.vin span { font: 700 0.62rem var(--f-body); color: var(--muted); letter-spacing: 0.08em; }
+.vin:hover { border-color: var(--blue); }
+.doc-link { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; padding-left: 0; font-size: 0.82rem; }
+.doc-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); }
+.doc-name { flex: 1; font-size: 0.88rem; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-row .link-btn { cursor: pointer; }
+.doc-viewer { width: min(980px, calc(100vw - 32px)); }
+.doc-frame { padding: 0 24px 24px; display: grid; }
+.doc-frame iframe { width: 100%; height: min(78vh, 1100px); border: 1px solid var(--hair); border-radius: 12px; background: #fff; }
+.doc-frame img { max-width: 100%; max-height: 78vh; margin: auto; border-radius: 12px; box-shadow: var(--shadow); }
 .sidebar-actions { display: flex; gap: 2px; align-items: flex-start; }
 .new-chat { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border: 1px solid var(--hair); border-radius: var(--radius); background: var(--surface); color: var(--ink); cursor: pointer; font-weight: 600; box-shadow: var(--shadow); transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease); }
 .new-chat svg { padding: 3px; width: 22px; height: 22px; border-radius: 7px; background: var(--tool); color: var(--tool-ink); }

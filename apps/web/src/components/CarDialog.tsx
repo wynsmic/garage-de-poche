@@ -3,6 +3,7 @@ import { SKILL_LABELS, type Car, type CarInput, type SkillLevel } from '@garage/
 import { api } from '../lib/api'
 import { useDeleteCar, useSaveCar } from '../lib/queries'
 import { Button, ErrorNote, Icon } from './ui'
+import { RegistrationViewer } from './RegistrationViewer'
 
 const EMPTY: CarInput = {
   nickname: '',
@@ -24,7 +25,7 @@ const EMPTY: CarInput = {
 }
 
 const toInput = (car: Car): CarInput => {
-  const { id: _id, createdAt: _c, updatedAt: _u, ...input } = car
+  const { id: _id, createdAt: _c, updatedAt: _u, registrationDoc: _r, ...input } = car
   return input
 }
 
@@ -36,6 +37,9 @@ export function CarDialog({ car, onClose, onSaved, onDeleted }: { car: Car | nul
   const [warnings, setWarnings] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  /** Carte grise à ranger avec la fiche (celle qui vient d'être lue, ou une nouvelle jointe). */
+  const [docFile, setDocFile] = useState<File | null>(null)
+  const [viewing, setViewing] = useState(false)
   const save = useSaveCar()
   const remove = useDeleteCar()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -53,6 +57,7 @@ export function CarDialog({ car, onClose, onSaved, onDeleted }: { car: Car | nul
     try {
       const out = await api.cars.readRegistration(file)
       setForm((f) => ({ ...f, ...out.fields, source: 'registration' }))
+      setDocFile(file)
       setWarnings(out.warnings)
       setMode('manual')
     } catch (err) {
@@ -65,7 +70,7 @@ export function CarDialog({ car, onClose, onSaved, onDeleted }: { car: Car | nul
   const submit = async () => {
     setError(null)
     try {
-      onSaved(await save.mutateAsync({ id: car?.id, input: form }))
+      onSaved(await save.mutateAsync({ id: car?.id, input: form, registrationFile: docFile }))
     } catch (err) {
       setError((err as Error).message)
     }
@@ -166,9 +171,27 @@ export function CarDialog({ car, onClose, onSaved, onDeleted }: { car: Car | nul
                 <Field label="Immatriculation">
                   <input value={form.plate ?? ''} onChange={(e) => set('plate', e.target.value || null)} />
                 </Field>
-                <Field label="N° de série (VIN)">
-                  <input value={form.vin ?? ''} onChange={(e) => set('vin', e.target.value || null)} />
+                <Field label="N° de série (VIN, case E)">
+                  <input className="mono" value={form.vin ?? ''} onChange={(e) => set('vin', e.target.value.toUpperCase() || null)} />
                 </Field>
+                <div className="field wide doc-field">
+                  <span>Carte grise</span>
+                  <div className="doc-row">
+                    <Icon name="book" size={18} />
+                    <span className="doc-name">
+                      {docFile ? `${docFile.name} · sera rangée à l’enregistrement` : car?.registrationDoc ? car.registrationDoc.fileName : 'Aucun document'}
+                    </span>
+                    {car?.registrationDoc && !docFile && (
+                      <button type="button" className="link-btn" onClick={() => setViewing(true)}>
+                        Voir
+                      </button>
+                    )}
+                    <label className="link-btn">
+                      {car?.registrationDoc || docFile ? 'Remplacer' : 'Joindre'}
+                      <input hidden type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={(e) => e.target.files?.[0] && setDocFile(e.target.files[0])} />
+                    </label>
+                  </div>
+                </div>
               </Fieldset>
 
               <Fieldset title="Tes moyens" hint="Les agents techniques adaptent les opérations à ces informations.">
@@ -223,6 +246,7 @@ export function CarDialog({ car, onClose, onSaved, onDeleted }: { car: Car | nul
           )}
         </footer>
       </form>
+      {viewing && car && <RegistrationViewer car={car} onClose={() => setViewing(false)} />}
     </dialog>
   )
 }

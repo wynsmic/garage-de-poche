@@ -17,6 +17,7 @@ const provider = pickProvider()
 export const config = {
   port: Number(process.env.PORT ?? 8787),
   dataFile: process.env.DATA_FILE ?? fileURLToPath(new URL('../data/db.json', import.meta.url)),
+  documentsDir: process.env.DOCUMENTS_DIR ?? fileURLToPath(new URL('../data/documents/', import.meta.url)),
   provider,
   anthropicModel: process.env.CLAUDE_MODEL ?? 'claude-opus-5-5',
   openaiModel: process.env.OPENAI_MODEL ?? 'gpt-5.5',

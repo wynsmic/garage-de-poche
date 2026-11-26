@@ -36,6 +36,7 @@ function megane(): Car {
     mileageKm: 200000,
     typeCode: 'KZ1S06',
     vin: null,
+    registrationDoc: null,
     plate: null,
     source: 'registration',
     means: {

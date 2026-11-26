@@ -39,6 +39,14 @@ export const api = {
       form.append('file', file)
       return request<RegistrationExtraction>('/cars/extract-registration', { method: 'POST', body: form })
     },
+    uploadRegistration: (id: string, file: File) => {
+      const form = new FormData()
+      form.append('file', file)
+      return request<Car>(`/cars/${id}/registration`, { method: 'PUT', body: form })
+    },
+    removeRegistration: (id: string) => request<Car>(`/cars/${id}/registration`, { method: 'DELETE' }),
+    /** URL du document, versionnée par sa date d'envoi pour éviter un cache périmé. */
+    registrationUrl: (car: Car) => `/api/cars/${car.id}/registration?v=${encodeURIComponent(car.registrationDoc?.uploadedAt ?? '')}`,
   },
 
   chats: {

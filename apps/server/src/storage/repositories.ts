@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Car, CarInput, ChatMessage, DiyGuide, FunctionalPlan, Id, ShoppingList, TechPlan } from '@garage/shared'
+import type { Car, CarInput, StoredDocument, ChatMessage, DiyGuide, FunctionalPlan, Id, ShoppingList, TechPlan } from '@garage/shared'
 import type { Store } from './jsonStore'
 
 /** Forme stockée d'un dossier (sans champs calculés). */
@@ -41,7 +41,7 @@ export function createRepositories(store: Store<Db>) {
     },
     create(input: CarInput) {
       return store.update((db) => {
-        const car: Car = { ...input, id: newId(), createdAt: now(), updatedAt: now() }
+        const car: Car = { ...input, registrationDoc: null, id: newId(), createdAt: now(), updatedAt: now() }
         db.cars.push(car)
         return car
       })
@@ -50,8 +50,17 @@ export function createRepositories(store: Store<Db>) {
       return store.update((db) => {
         const i = db.cars.findIndex((c) => c.id === id)
         if (i < 0) throw new NotFoundError(`Véhicule ${id} introuvable`)
-        db.cars[i] = { ...db.cars[i], ...input, updatedAt: now() }
-        return db.cars[i]
+        db.cars[i] = { ...db.cars[i]!, ...input, updatedAt: now() }
+        return db.cars[i]!
+      })
+    },
+    setRegistrationDoc(id: Id, doc: StoredDocument | null) {
+      return store.update((db) => {
+        const car = db.cars.find((c) => c.id === id)
+        if (!car) throw new NotFoundError(`Véhicule ${id} introuvable`)
+        car.registrationDoc = doc
+        car.updatedAt = now()
+        return car
       })
     },
     remove(id: Id) {
