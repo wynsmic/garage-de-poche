@@ -4,15 +4,30 @@ import { runAdvisor } from '../agents/advisor'
 import { runInstructor } from '../agents/instructor'
 import { runShopper } from '../agents/shopper'
 import { runChallenge } from '../agents/challenger'
+import { runAlternative } from '../agents/alternative'
 import { runTechPlanner } from '../agents/techPlanner'
 import { toDetail } from '../domain/views'
-import { newId, NotFoundError, type Repositories } from '../storage/repositories'
+import { currentOffer, merchantFromUrl } from '../domain/offers'
+import { newId, NotFoundError, type ChatRecord, type Repositories } from '../storage/repositories'
 import { agentStream, parseBody } from './http'
 
 const patchSchema = z.object({ title: z.string().min(1).optional(), budgetEur: z.number().nonnegative().optional() })
 const messageSchema = z.object({ content: z.string().trim().min(1) })
 const selectSchema = z.object({ selected: z.boolean() })
 const boughtSchema = z.object({ bought: z.boolean() })
+const ownLinkSchema = z.object({
+  url: z.string().trim().url('Lien invalide').refine((u) => /^https?:\/\//.test(u), 'Lien http(s) attendu'),
+  priceEur: z.number().nonnegative().nullable().optional(),
+  name: z.string().trim().max(200).optional(),
+})
+/** Article de la liste, ou 404. */
+function findItem(chat: ChatRecord, itemId: string) {
+  const item = chat.shopping?.items.find((i) => i.id === itemId)
+  if (!item) throw new NotFoundError('Article introuvable')
+  return item
+}
+
+const alternativeBodySchema = z.object({ note: z.string().trim().max(500).optional() })
 const planSchema = z.object({ instruction: z.string().trim().max(1000).optional() })
 const challengeBodySchema = z.object({ question: z.string().trim().min(3).max(1000) })
 
@@ -118,6 +133,48 @@ export function chatRoutes(repos: Repositories) {
         const item = chat.shopping?.items.find((i) => i.id === c.req.param('itemId'))
         if (!item) throw new NotFoundError('Article introuvable')
         item.bought = bought
+      })
+      return c.json(toDetail(chat))
+    })
+
+    /* Remplacer l'offre d'un article : lien du propriétaire, alternative de l'Acheteur, ou retour arrière. */
+    .put('/:id/shopping/:itemId/link', async (c) => {
+      const body = await parseBody(c, ownLinkSchema)
+      const chat = await repos.chats.mutate(c.req.param('id'), (chat) => {
+        const item = findItem(chat, c.req.param('itemId'))
+        Object.assign(item, {
+          previousOffer: currentOffer(item),
+          origin: 'owner',
+          name: body.name || item.name,
+          merchant: merchantFromUrl(body.url),
+          url: body.url,
+          priceEur: body.priceEur ?? null,
+          priceNote: 'Lien ajouté par toi',
+          compatibility: `À vérifier par toi sur la page (référence d’origine : ${item.oeReference ?? item.reference}).`,
+        })
+      })
+      return c.json(toDetail(chat))
+    })
+    .post('/:id/shopping/:itemId/alternative', async (c) => {
+      const { note } = await parseBody(c, alternativeBodySchema)
+      return agentStream(c, async (emit) => {
+        const { chat, car } = await load(c.req.param('id'))
+        const itemId = c.req.param('itemId')
+        const { offer, message } = await runAlternative(car, chat, itemId, note, (text) => void emit({ type: 'status', text }))
+        await emit({ type: 'status', text: message })
+        const updated = await repos.chats.mutate(chat.id, (ch) => {
+          const item = findItem(ch, itemId)
+          Object.assign(item, { ...offer, previousOffer: currentOffer(item), origin: 'alternative', bought: false })
+        })
+        return toDetail(updated)
+      })
+    })
+    .post('/:id/shopping/:itemId/revert', async (c) => {
+      const chat = await repos.chats.mutate(c.req.param('id'), (chat) => {
+        const item = findItem(chat, c.req.param('itemId'))
+        if (!item.previousOffer) throw new NotFoundError('Pas d’offre précédente')
+        const back = item.previousOffer
+        Object.assign(item, { ...back, previousOffer: currentOffer(item) })
       })
       return c.json(toDetail(chat))
     })

@@ -64,6 +64,22 @@ export const shoppingSchema = z.object({
   warnings: z.array(z.string()).describe('Articles écartés, doutes de compatibilité, conseils d’achat'),
 })
 
+export const alternativeSchema = z.object({
+  found: z.boolean().describe('true si un équivalent disponible a été trouvé'),
+  message: z.string().describe('2 phrases au propriétaire : ce que tu proposes et pourquoi c’est équivalent, ou pourquoi tu n’as rien trouvé'),
+  offer: z.object({
+    name: z.string(),
+    brand: z.string(),
+    reference: z.string(),
+    quality: z.enum(['oe', 'premium', 'standard']),
+    merchant: z.string(),
+    url: z.string().nullable().describe('URL exacte de la page produit trouvée, jamais inventée'),
+    priceEur: z.number().nullable(),
+    priceNote: z.string().describe('Prix relevé et disponibilité constatée sur la page'),
+    compatibility: z.string().describe('Comment l’équivalence et la compatibilité ont été vérifiées'),
+  }),
+})
+
 export const guideSchema = z.object({
   durationMin: z.number().int(),
   safety: z.array(z.string()),

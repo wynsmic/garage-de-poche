@@ -158,6 +158,23 @@ export interface TechTotals {
 export type PartQuality = 'oe' | 'premium' | 'standard'
 export type ItemKind = 'part' | 'consumable' | 'tool' | 'service'
 
+/** Ce qui change quand on remplace l'offre d'un article : le produit et où l'acheter. */
+export interface ItemOffer {
+  name: string
+  brand: string
+  reference: string
+  quality: PartQuality
+  merchant: string
+  url: string | null
+  priceEur: number | null
+  priceNote: string
+  compatibility: string
+  origin: OfferOrigin
+}
+
+/** agent : proposé par l'Acheteur ; alternative : équivalent trouvé à la demande ; owner : lien collé par le propriétaire. */
+export type OfferOrigin = 'agent' | 'alternative' | 'owner'
+
 export interface ShoppingItem {
   id: Id
   operationIds: Id[]
@@ -173,6 +190,9 @@ export interface ShoppingItem {
   priceNote: string
   compatibility: string
   bought: boolean
+  origin: OfferOrigin
+  /** Offre remplacée, pour pouvoir revenir en arrière. */
+  previousOffer: ItemOffer | null
 }
 
 export interface ShoppingList {

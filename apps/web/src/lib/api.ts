@@ -59,6 +59,9 @@ export const api = {
       request<ChatDetail>(`/chats/${id}/operations/${opId}`, json('PATCH', { selected })),
     markBought: (id: string, itemId: string, bought: boolean) =>
       request<ChatDetail>(`/chats/${id}/shopping/${itemId}`, json('PATCH', { bought })),
+    setOwnLink: (id: string, itemId: string, input: { url: string; priceEur: number | null; name?: string }) =>
+      request<ChatDetail>(`/chats/${id}/shopping/${itemId}/link`, json('PUT', input)),
+    revertOffer: (id: string, itemId: string) => request<ChatDetail>(`/chats/${id}/shopping/${itemId}/revert`, { method: 'POST' }),
   },
 }
 
@@ -69,6 +72,7 @@ export const agentRoutes = {
   shopping: (chatId: string) => `/chats/${chatId}/shopping`,
   guide: (chatId: string, opId: string) => `/chats/${chatId}/guides/${opId}`,
   challenge: (chatId: string, opId: string) => `/chats/${chatId}/operations/${opId}/challenge`,
+  alternative: (chatId: string, itemId: string) => `/chats/${chatId}/shopping/${itemId}/alternative`,
 }
 
 /** POST + lecture d'un flux SSE d'événements d'agent. */

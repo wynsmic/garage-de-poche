@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import type { ChatDetail, PartQuality, ShoppingItem } from '@garage/shared'
-import { AgentProgress, Badge, Button, EmptyState, ErrorNote, Icon, StaleNote, type Tone } from '../../components/ui'
+import type { ChatDetail, ShoppingItem } from '@garage/shared'
+import { ItemRow } from './ItemRow'
+import { AgentProgress, Button, EmptyState, ErrorNote, Icon, StaleNote } from '../../components/ui'
 import { agentRoutes } from '../../lib/api'
 import { euro } from '../../lib/format'
 import { useMarkBought } from '../../lib/queries'
@@ -97,7 +98,7 @@ export function ShoppingTab({ chat, onNext }: { chat: ChatDetail; onNext: () => 
           </header>
           <ul className="items">
             {items.map((item) => (
-              <ItemRow key={item.id} item={item} opTitle={opTitle} showOps={grouping === 'merchant'} onBought={(bought) => mark.mutate({ itemId: item.id, bought }, { onSuccess: () => toast(bought ? `${item.name} : acheté` : `${item.name} : remis dans la liste`) })} />
+              <ItemRow key={item.id} chat={chat} item={item} opTitle={opTitle} showOps={grouping === 'merchant'} onBought={(bought) => mark.mutate({ itemId: item.id, bought }, { onSuccess: () => toast(bought ? `${item.name} : acheté` : `${item.name} : remis dans la liste`) })} />
             ))}
           </ul>
         </section>
@@ -128,44 +129,6 @@ export function ShoppingTab({ chat, onNext }: { chat: ChatDetail; onNext: () => 
         </Button>
       </div>
     </div>
-  )
-}
-
-const QUALITY: Record<PartQuality, { label: string; tone: Tone }> = {
-  oe: { label: 'Origine', tone: 'ok' },
-  premium: { label: 'Équipementier', tone: 'accent' },
-  standard: { label: 'Standard', tone: 'neutral' },
-}
-
-function ItemRow({ item, opTitle, showOps, onBought }: { item: ShoppingItem; opTitle: (id: string) => string; showOps: boolean; onBought: (b: boolean) => void }) {
-  return (
-    <li className={`item ${item.bought ? 'bought' : ''}`}>
-      <input type="checkbox" id={`it-${item.id}`} checked={item.bought} onChange={(e) => onBought(e.target.checked)} aria-label="Acheté" />
-      <label htmlFor={`it-${item.id}`} className="item-body">
-        <span className="item-name">
-          {item.name} <Badge tone={QUALITY[item.quality].tone}>{QUALITY[item.quality].label}</Badge>
-        </span>
-        <span className="mono small">
-          {item.brand} · {item.reference}
-          {item.oeReference && item.oeReference !== item.reference && ` · OE ${item.oeReference}`}
-        </span>
-        <span className="small muted">{item.compatibility}</span>
-        {showOps && item.operationIds.length > 0 && <span className="small muted">Pour : {item.operationIds.map(opTitle).join(', ')}</span>}
-      </label>
-      <div className="item-side">
-        <b className="mono">{item.priceEur === null ? '—' : euro(item.priceEur, 2)}</b>
-        <span className={`provenance ${item.url ? 'verified' : 'estimate'}`} title={item.priceNote}>
-          {item.url ? <Icon name="check" size={12} /> : '≈'} {item.url ? 'Prix relevé' : 'Estimation'}
-        </span>
-        {item.url ? (
-          <a href={item.url} target="_blank" rel="noopener noreferrer" className="shop-link">
-            {item.merchant} <Icon name="external" size={14} />
-          </a>
-        ) : (
-          <span className="small">{item.merchant}</span>
-        )}
-      </div>
-    </li>
   )
 }
 
