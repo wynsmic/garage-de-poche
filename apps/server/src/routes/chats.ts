@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { runAdvisor } from '../agents/advisor'
 import { runInstructor } from '../agents/instructor'
-import { runShopper } from '../agents/shopper'
+import { keepExtras, runShopper } from '../agents/shopper'
 import { runChallenge } from '../agents/challenger'
 import { runAlternative } from '../agents/alternative'
 import { runLinkCheck } from '../agents/linkChecker'
@@ -13,7 +13,7 @@ import { runTechPlanner } from '../agents/techPlanner'
 import { toDetail } from '../domain/views'
 import { currentOffer } from '../domain/offers'
 import { newId, NotFoundError, type ChatRecord, type Repositories } from '../storage/repositories'
-import { agentStream, parseBody } from './http'
+import { agentStream, BadRequestError, parseBody } from './http'
 
 const patchSchema = z.object({ title: z.string().min(1).optional(), budgetEur: z.number().nonnegative().optional() })
 const messageSchema = z.object({ content: z.string().trim().min(1) })
@@ -137,7 +137,9 @@ export function chatRoutes(repos: Repositories) {
       agentStream(c, async (emit) => {
         const { chat, car } = await load(c.req.param('id'))
         const list = await runShopper(car, chat, (text) => void emit({ type: 'status', text }))
-        return toDetail(await repos.chats.mutate(chat.id, (ch) => void (ch.shopping = list)))
+        const opIds = new Set(chat.techPlan?.operations.map((o) => o.id) ?? [])
+        // Les articles ajoutés en plus par le propriétaire survivent à une nouvelle liste.
+        return toDetail(await repos.chats.mutate(chat.id, (ch) => void (ch.shopping = keepExtras(ch.shopping, list, opIds))))
       }),
     )
     .patch('/:id/shopping/:itemId', async (c) => {
@@ -146,6 +148,15 @@ export function chatRoutes(repos: Repositories) {
         const item = chat.shopping?.items.find((i) => i.id === c.req.param('itemId'))
         if (!item) throw new NotFoundError('Article introuvable')
         item.bought = bought
+      })
+      return c.json(toDetail(chat))
+    })
+    .delete('/:id/shopping/:itemId', async (c) => {
+      const chat = await repos.chats.mutate(c.req.param('id'), (chat) => {
+        const item = findItem(chat, c.req.param('itemId'))
+        // Seuls les articles en plus se retirent ; ceux du plan suivent les opérations cochées.
+        if (item.addedBy !== 'seller') throw new BadRequestError('Cet article vient du plan : décoche son opération pour le retirer.')
+        chat.shopping!.items = chat.shopping!.items.filter((i) => i.id !== item.id)
       })
       return c.json(toDetail(chat))
     })
@@ -163,6 +174,35 @@ export function chatRoutes(repos: Repositories) {
         const reply = await runSeller(car, withUser, {
           onDelta: (text) => void emit({ type: 'delta', text }),
           onStatus: (text) => void emit({ type: 'status', text }),
+          onAdd: async (items) => {
+            const opIds = new Set(withUser.techPlan?.operations.filter((o) => o.selected).map((o) => o.id) ?? [])
+            const rows = items.map(({ operationId, section, subsection, ...offer }) => {
+              const op = operationId && opIds.has(operationId) ? operationId : null
+              return {
+                ...offer,
+                id: newId(),
+                operationIds: op ? [op] : [],
+                section: op ? null : (section?.trim() || 'En plus'),
+                subsection: subsection?.trim() || null,
+                addedBy: 'seller' as const,
+                bought: false,
+                origin: 'agent' as const,
+                verdict: null,
+                previousOffer: null,
+              }
+            })
+            const saved = await repos.chats.mutate(id, (chat) => {
+              if (!chat.shopping) throw new AgentError('Prépare d’abord la liste de courses.')
+              chat.shopping.items.push(...rows)
+            })
+            await emit({ type: 'status', text: `Ajouté à la liste : ${rows.map((r) => r.name).join(', ')}` })
+            // La question en cours reste affichée côté client jusqu'à la fin de la réponse.
+            const detail = { ...toDetail(saved), sellerMessages: saved.sellerMessages.filter((m) => m.id !== userMessageId) }
+            await emit({ type: 'added', chat: detail, names: rows.map((r) => r.name) })
+            const opTitle = (opId: string) => withUser.techPlan?.operations.find((o) => o.id === opId)?.title ?? opId
+            const place = (r: (typeof rows)[number]) => `« ${r.operationIds[0] ? opTitle(r.operationIds[0]) : r.section} »${r.subsection ? ` › ${r.subsection}` : ''}`
+            return `Ajouté : ${rows.map((r) => `${r.name}, rangé dans ${place(r)}`).join(' ; ')}`
+          },
         }).catch(async (err) => {
           // Échec : on retire la question pour pouvoir la renvoyer sans doublon.
           await repos.chats.mutate(id, (chat) => void (chat.sellerMessages = chat.sellerMessages.filter((m) => m.id !== userMessageId)))

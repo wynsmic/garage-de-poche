@@ -54,6 +54,7 @@ export function useAgentRun(path: string) {
           opts.onEvent?.(e)
           if (e.type === 'status') update(path, { log: [...(runs.get(path)?.log ?? []), e.text] })
           if (e.type === 'error') update(path, { error: e.message })
+          if (e.type === 'added') storeChat(e.chat)
           if (e.type === 'done') {
             ok = true
             storeChat(e.chat)

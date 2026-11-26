@@ -7,22 +7,35 @@ import { agentRoutes } from '../../lib/api'
 import { member } from '../../lib/team'
 import { useAgentRun } from '../../lib/useAgentRun'
 import { useStored } from '../../lib/useStored'
+import { useToast } from '../../lib/toast'
 
 const STARTERS = [
   'Qu’est-ce que je peux acheter moins cher sans perdre en qualité ?',
   'Tout est dispo chez un seul marchand pour limiter les frais de port ?',
   'Il y a un article que je peux éviter d’acheter ?',
   'J’oublie quelque chose pour ne pas faire deux voyages ?',
+  'Ajoute-moi ce qu’il faut pour protéger l’intérieur pendant les travaux',
 ]
 
 /** Questions à l'Acheteur, comme à un vendeur au comptoir : il connaît la voiture, le plan et la liste. */
-export function SellerChat({ chat }: { chat: ChatDetail }) {
+export function SellerChat({ chat, addRequest }: { chat: ChatDetail; addRequest: number }) {
   const agent = useAgentRun(agentRoutes.seller(chat.id))
+  const toast = useToast()
   const [open, setOpen] = useStored(`gdp.sellerOpen.${chat.id}`, chat.sellerMessages.length > 0)
   const [draft, setDraft] = useState('')
   const [pending, setPending] = useState<string | null>(null)
   const [streaming, setStreaming] = useState('')
   const scroller = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLInputElement>(null)
+
+  // « Ajouter un article » : on ouvre l'échange avec une demande à compléter.
+  useEffect(() => {
+    if (!addRequest) return
+    setOpen(true)
+    setDraft((d) => d || 'Ajoute à ma liste : ')
+    input.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    input.current?.focus()
+  }, [addRequest])
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' })
@@ -35,7 +48,13 @@ export function SellerChat({ chat }: { chat: ChatDetail }) {
     setDraft('')
     setPending(content)
     setStreaming('')
-    const ok = await agent.run({ body: { content }, onEvent: (e) => e.type === 'delta' && setStreaming((s) => s + e.text) })
+    const ok = await agent.run({
+      body: { content },
+      onEvent: (e) => {
+        if (e.type === 'delta') setStreaming((s) => s + e.text)
+        if (e.type === 'added') toast(`Ajouté à la liste : ${e.names.join(', ')}`, 'info')
+      },
+    })
     if (!ok) setDraft(content)
     setPending(null)
     setStreaming('')
@@ -50,7 +69,7 @@ export function SellerChat({ chat }: { chat: ChatDetail }) {
         <TeamAvatar m={member('shopping')} size="sm" />
         <span>
           <b>Une question pour l’Acheteur ?</b>
-          <span className="small muted"> Comme à un vendeur au comptoir : il connaît ta voiture, ton plan et ta liste.</span>
+          <span className="small muted"> Comme à un vendeur au comptoir : il connaît ta voiture, ton plan et ta liste, et y ajoute ce que tu lui demandes.</span>
         </span>
         {chat.sellerMessages.length > 0 && <span className="small muted">{Math.ceil(chat.sellerMessages.length / 2)} échange{chat.sellerMessages.length > 2 ? 's' : ''}</span>}
         <span className={`phase-chevron ${open ? '' : 'closed'}`}>
@@ -90,9 +109,10 @@ export function SellerChat({ chat }: { chat: ChatDetail }) {
         }}
       >
         <input
+          ref={input}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="ex. : le kit Focal à 105 €, ça vaut le coup par rapport au Pioneer ?"
+          placeholder="Une question, ou « ajoute-moi un nettoyant contacts » : il le range dans la liste"
           aria-label="Question pour l’Acheteur"
         />
         <button type="submit" className="send" disabled={!draft.trim() || agent.running} aria-label="Envoyer">

@@ -179,9 +179,17 @@ export type CompatVerdict = 'compatible' | 'uncertain' | 'incompatible'
 /** agent : proposé par l'Acheteur ; alternative : équivalent trouvé à la demande ; owner : lien collé par le propriétaire. */
 export type OfferOrigin = 'agent' | 'alternative' | 'owner'
 
+/** plan : préparé par l'Acheteur à partir du plan ; seller : ajouté à la demande du propriétaire, en plus du plan. */
+export type ItemAddedBy = 'plan' | 'seller'
+
 export interface ShoppingItem {
   id: Id
   operationIds: Id[]
+  addedBy: ItemAddedBy
+  /** Section propre aux articles en plus qui ne servent aucune opération (ex. « Confort audio »). */
+  section: string | null
+  /** Sous-section à l'intérieur de l'opération ou de la section (ex. « Accessoires de pose »). */
+  subsection: string | null
   kind: ItemKind
   name: string
   brand: string
@@ -300,6 +308,8 @@ export type AgentEvent =
   | { type: 'status'; text: string }
   | { type: 'delta'; text: string }
   | { type: 'plan'; plan: FunctionalPlan }
+  /** Articles ajoutés à la liste en cours de réponse (Acheteur). */
+  | { type: 'added'; chat: ChatDetail; names: string[] }
   | { type: 'done'; chat: ChatDetail }
   | { type: 'error'; message: string }
 

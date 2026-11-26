@@ -73,7 +73,8 @@ export function shoppingListText(chat: ChatRecord): string {
     ...items.map(
       (i) =>
         `- ${i.bought ? '[acheté] ' : ''}${i.name} · ${i.brand} ${i.reference}${i.oeReference ? ` (OE ${i.oeReference})` : ''} · ${i.merchant} · ${i.priceEur ?? '?'} €` +
-        `${i.url ? ` · ${i.url}` : ''} · pour ${i.operationIds.join(', ') || 'divers'}\n  Compatibilité : ${i.compatibility}`,
+        `${i.url ? ` · ${i.url}` : ''} · pour ${i.operationIds.join(', ') || (i.section ? `section « ${i.section} »` : 'divers')}` +
+        `${i.subsection ? ` › ${i.subsection}` : ''}${i.addedBy === 'seller' ? ' · ajouté en plus' : ''}\n  Compatibilité : ${i.compatibility}`,
     ),
     list.warnings.length ? `Points d’attention :\n${list.warnings.map((w) => `- ${w}`).join('\n')}` : '',
   ].join('\n')

@@ -94,6 +94,29 @@ export const linkCheckSchema = z.object({
   }),
 })
 
+export const addItemsSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        operationId: z.string().nullable().describe('Opération retenue que l’article sert (ex. op-3), sinon null'),
+        section: z.string().nullable().describe('Si operationId est null : nom de section, court (ex. « Confort audio »). Réutilise une section existante quand elle convient'),
+        subsection: z.string().nullable().describe('Sous-section facultative dans l’opération ou la section (ex. « Accessoires de pose »), sinon null'),
+        kind: z.enum(['part', 'consumable', 'tool', 'service']),
+        name: z.string(),
+        brand: z.string(),
+        reference: z.string(),
+        oeReference: z.string().nullable(),
+        quality: z.enum(['oe', 'premium', 'standard']),
+        merchant: z.string(),
+        url: z.string().nullable().describe('URL exacte trouvée pendant la recherche, jamais inventée'),
+        priceEur: z.number().nullable(),
+        priceNote: z.string().describe('Origine du prix : relevé sur la page, estimation, fourchette'),
+        compatibility: z.string().describe('Comment la compatibilité avec ce véhicule a été vérifiée'),
+      }),
+    )
+    .min(1),
+})
+
 export const guideSchema = z.object({
   durationMin: z.number().int(),
   safety: z.array(z.string()),

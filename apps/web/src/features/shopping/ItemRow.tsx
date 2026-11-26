@@ -3,7 +3,7 @@ import type { ChatDetail, CompatVerdict, PartQuality, ShoppingItem } from '@gara
 import { Badge, ErrorNote, Icon, type Tone } from '../../components/ui'
 import { agentRoutes } from '../../lib/api'
 import { euro } from '../../lib/format'
-import { useRevertOffer } from '../../lib/queries'
+import { useRemoveItem, useRevertOffer } from '../../lib/queries'
 import { useAgentRun } from '../../lib/useAgentRun'
 import { useToast } from '../../lib/toast'
 
@@ -33,20 +33,25 @@ export function ItemRow({
   item,
   opTitle,
   showOps,
+  compact,
   onBought,
 }: {
   chat: ChatDetail
   item: ShoppingItem
   opTitle: (id: string) => string
   showOps: boolean
+  /** Vue compacte : nom, référence et prix seulement (les actions restent dans la vue détaillée). */
+  compact: boolean
   onBought: (b: boolean) => void
 }) {
   const [panel, setPanel] = useState<Panel>(null)
   const agent = useAgentRun(agentRoutes.alternative(chat.id, item.id))
   const linkAgent = useAgentRun(agentRoutes.ownLink(chat.id, item.id))
   const revert = useRevertOffer(chat.id)
+  const remove = useRemoveItem(chat.id)
   const toast = useToast()
-  const busy = agent.running || linkAgent.running || revert.isPending
+  const busy = agent.running || linkAgent.running || revert.isPending || remove.isPending
+  const working = agent.running || linkAgent.running
 
   const findAlternative = async (note: string) => {
     let message = ''
@@ -77,21 +82,28 @@ export function ItemRow({
   }
 
   return (
-    <li className={`item ${item.bought ? 'bought' : ''}`}>
+    <li className={`item ${item.bought ? 'bought' : ''} ${compact ? 'compact' : ''}`}>
       <input type="checkbox" id={`it-${item.id}`} checked={item.bought} onChange={(e) => onBought(e.target.checked)} aria-label="Acheté" />
       <div className="item-body">
         <label htmlFor={`it-${item.id}`} className="item-name">
           {item.name} <Badge tone={QUALITY[item.quality].tone}>{QUALITY[item.quality].label}</Badge>
           {originBadge(item) && <Badge tone={originBadge(item)!.tone}>{originBadge(item)!.label}</Badge>}
+          {item.addedBy === 'seller' && <Badge tone="neutral">En plus</Badge>}
         </label>
         <span className="mono small">
           {item.brand} · {item.reference}
           {item.oeReference && item.oeReference !== item.reference && ` · OE ${item.oeReference}`}
         </span>
-        <span className="small muted">{item.compatibility}</span>
-        {showOps && item.operationIds.length > 0 && <span className="small muted">Pour : {item.operationIds.map(opTitle).join(', ')}</span>}
+        {!compact && <span className="small muted">{item.compatibility}</span>}
+        {!compact && showOps && item.operationIds.length > 0 && <span className="small muted">Pour : {item.operationIds.map(opTitle).join(', ')}</span>}
+        {!compact && showOps && !item.operationIds.length && item.section && <span className="small muted">En plus : {item.section}</span>}
 
-        {!item.bought && (
+        {working && compact && (
+          <span className="challenge-running">
+            <span className="spinner" /> {agent.running ? (agent.log.at(-1) ?? 'L’Acheteur cherche un équivalent…') : (linkAgent.log.at(-1) ?? 'L’Acheteur lit ta page…')}
+          </span>
+        )}
+        {!compact && !item.bought && (
           <div className="item-actions">
             {agent.running || linkAgent.running ? (
               <span className="challenge-running">
@@ -117,20 +129,31 @@ export function ItemRow({
                     Revenir à l’offre précédente
                   </button>
                 )}
+                {item.addedBy === 'seller' && (
+                  <button
+                    type="button"
+                    className="link-btn muted-link"
+                    disabled={busy}
+                    onClick={() => remove.mutate(item.id, { onSuccess: () => toast(`${item.name} : retiré de la liste`) })}
+                  >
+                    <Icon name="trash" size={13} /> Retirer
+                  </button>
+                )}
               </>
             )}
           </div>
         )}
         {agent.error && <ErrorNote message={agent.error} onClose={agent.clearError} />}
         {linkAgent.error && <ErrorNote message={linkAgent.error} onClose={linkAgent.clearError} />}
-        {panel === 'alternative' && !agent.running && <AlternativeForm onSubmit={findAlternative} onCancel={() => setPanel(null)} />}
-        {panel === 'link' && !linkAgent.running && <OwnLinkForm item={item} onSubmit={checkLink} onCancel={() => setPanel(null)} />}
+        {remove.error && <ErrorNote message={(remove.error as Error).message} onClose={() => remove.reset()} />}
+        {!compact && panel === 'alternative' && !agent.running && <AlternativeForm onSubmit={findAlternative} onCancel={() => setPanel(null)} />}
+        {!compact && panel === 'link' && !linkAgent.running && <OwnLinkForm item={item} onSubmit={checkLink} onCancel={() => setPanel(null)} />}
       </div>
       <div className="item-side">
         <b className="mono">{item.priceEur === null ? '—' : euro(item.priceEur, 2)}</b>
-        <span className={`provenance ${item.url ? 'verified' : 'estimate'}`} title={item.priceNote}>
+        {!compact && <span className={`provenance ${item.url ? 'verified' : 'estimate'}`} title={item.priceNote}>
           {item.url ? <Icon name="check" size={12} /> : '≈'} {item.url && item.priceEur !== null ? 'Prix relevé' : 'Estimation'}
-        </span>
+        </span>}
         {item.url ? (
           <a href={item.url} target="_blank" rel="noopener noreferrer" className="shop-link">
             {item.merchant} <Icon name="external" size={14} />

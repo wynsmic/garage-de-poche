@@ -44,6 +44,23 @@ export async function runShopper(car: Car, chat: ChatRecord, onStatus: (t: strin
       origin: 'agent' as const,
       verdict: null,
       previousOffer: null,
+      addedBy: 'plan' as const,
+      section: null,
+      subsection: null,
     })),
   }
+}
+
+/**
+ * Relancer l'Acheteur refait les articles du plan, mais garde ceux ajoutés en plus par le propriétaire.
+ * Un article en plus rattaché à une opération qui n'existe plus passe dans une section à part.
+ */
+export function keepExtras(previous: ChatRecord['shopping'], next: ShoppingList, operationIds: Set<string>): ShoppingList {
+  const extras = (previous?.items ?? [])
+    .filter((i) => i.addedBy === 'seller')
+    .map((i) => {
+      const ops = i.operationIds.filter((id) => operationIds.has(id))
+      return ops.length || !i.operationIds.length ? { ...i, operationIds: ops } : { ...i, operationIds: [], section: i.section ?? 'En plus' }
+    })
+  return { ...next, items: [...next.items, ...extras] }
 }

@@ -60,6 +60,7 @@ export const api = {
     markBought: (id: string, itemId: string, bought: boolean) =>
       request<ChatDetail>(`/chats/${id}/shopping/${itemId}`, json('PATCH', { bought })),
     revertOffer: (id: string, itemId: string) => request<ChatDetail>(`/chats/${id}/shopping/${itemId}/revert`, { method: 'POST' }),
+    removeItem: (id: string, itemId: string) => request<ChatDetail>(`/chats/${id}/shopping/${itemId}`, { method: 'DELETE' }),
   },
 }
 

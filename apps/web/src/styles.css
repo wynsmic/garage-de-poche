@@ -549,3 +549,11 @@ input[type='checkbox']:checked::after { opacity: 1; }
 .replan-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .replan-row input { flex: 1; min-width: 240px; }
 .source-link { font-size: 0.8em; font-weight: 600; text-decoration: none; padding: 1px 6px; border-radius: 6px; background: var(--blue-soft); white-space: nowrap; }
+
+/* Courses : outils de liste, sous-sections, vue compacte */
+.shop-tools { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.switch { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.shop-sub { display: grid; gap: 8px; }
+.shop-sub h4 { margin: 4px 0 0 4px; }
+.item.compact { padding: 10px 22px; gap: 12px; }
+.item.compact .item-side { display: flex; flex-direction: row; align-items: center; gap: 12px; }

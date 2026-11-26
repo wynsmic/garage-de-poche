@@ -103,3 +103,9 @@ export function useRevertOffer(chatId: string) {
   const store = useStoreChat()
   return useMutation({ mutationFn: (itemId: string) => api.chats.revertOffer(chatId, itemId), onSuccess: store })
 }
+
+/** Retire un article ajouté en plus du plan. */
+export function useRemoveItem(chatId: string) {
+  const store = useStoreChat()
+  return useMutation({ mutationFn: (itemId: string) => api.chats.removeItem(chatId, itemId), onSuccess: store })
+}

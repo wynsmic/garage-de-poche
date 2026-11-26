@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { ChatDetail, ShoppingItem } from '@garage/shared'
 import { ItemRow } from './ItemRow'
 import { SellerChat } from './SellerChat'
@@ -6,6 +6,7 @@ import { AgentProgress, Button, EmptyState, ErrorNote, Icon, StaleNote } from '.
 import { agentRoutes } from '../../lib/api'
 import { euro } from '../../lib/format'
 import { useMarkBought } from '../../lib/queries'
+import { useStored } from '../../lib/useStored'
 import { useAgentRun } from '../../lib/useAgentRun'
 import { useToast } from '../../lib/toast'
 import { member } from '../../lib/team'
@@ -19,6 +20,9 @@ export function ShoppingTab({ chat, onNext }: { chat: ChatDetail; onNext: () => 
   const mark = useMarkBought(chat.id)
   const toast = useToast()
   const [grouping, setGrouping] = useState<Grouping>('operation')
+  const [collapsed, setCollapsed] = useStored<string[]>(`gdp.collapsedShop.${chat.id}`, [])
+  const [compact, setCompact] = useStored('gdp.shopCompact', false)
+  const [addRequest, setAddRequest] = useState(0)
   const list = chat.shopping
   const generate = () => agent.run()
 
@@ -48,6 +52,20 @@ export function ShoppingTab({ chat, onNext }: { chat: ChatDetail; onNext: () => 
   const opTitle = (id: string) => chat.techPlan?.operations.find((o) => o.id === id)?.title ?? id
   const groups = group(list.items, grouping, opTitle)
   const totals = chat.shoppingTotals!
+  const keyOf = (name: string) => `${grouping}:${name}`
+  const allCollapsed = groups.every((g) => collapsed.includes(keyOf(g.name)))
+  const toggle = (name: string) => setCollapsed((c) => (c.includes(keyOf(name)) ? c.filter((k) => k !== keyOf(name)) : [...c, keyOf(name)]))
+  const row = (item: ShoppingItem) => (
+    <ItemRow
+      key={item.id}
+      chat={chat}
+      item={item}
+      opTitle={opTitle}
+      showOps={grouping === 'merchant'}
+      compact={compact}
+      onBought={(bought) => mark.mutate({ itemId: item.id, bought }, { onSuccess: () => toast(bought ? `${item.name} : acheté` : `${item.name} : remis dans la liste`) })}
+    />
+  )
 
   return (
     <div className="stack">
@@ -80,7 +98,7 @@ export function ShoppingTab({ chat, onNext }: { chat: ChatDetail; onNext: () => 
         </Button>
       </div>
 
-      <SellerChat chat={chat} />
+      <SellerChat chat={chat} addRequest={addRequest} />
 
       {list.warnings.length > 0 && (
         <div className="note note-accent">
@@ -93,18 +111,30 @@ export function ShoppingTab({ chat, onNext }: { chat: ChatDetail; onNext: () => 
         </div>
       )}
 
-      {Object.entries(groups).map(([name, items]) => (
-        <section key={name} className="shop-group">
-          <header className="phase-head">
-            <h3>{name}</h3>
-            <span className="mono muted">{euro(items.reduce((t, i) => t + (i.priceEur ?? 0), 0), 2)}</span>
-          </header>
-          <ul className="items">
-            {items.map((item) => (
-              <ItemRow key={item.id} chat={chat} item={item} opTitle={opTitle} showOps={grouping === 'merchant'} onBought={(bought) => mark.mutate({ itemId: item.id, bought }, { onSuccess: () => toast(bought ? `${item.name} : acheté` : `${item.name} : remis dans la liste`) })} />
-            ))}
-          </ul>
-        </section>
+      <div className="shop-tools">
+        <Button icon="plus" onClick={() => setAddRequest((n) => n + 1)}>
+          Ajouter un article
+        </Button>
+        <span className="spacer" />
+        <label className="small muted switch">
+          <input type="checkbox" checked={compact} onChange={(e) => setCompact(e.target.checked)} /> Vue compacte
+        </label>
+        <button type="button" className="link-btn" onClick={() => setCollapsed(allCollapsed ? [] : groups.map((g) => keyOf(g.name)))}>
+          {allCollapsed ? 'Tout déplier' : 'Tout replier'}
+        </button>
+      </div>
+
+      {groups.map((g) => (
+        <ShopGroup key={g.name} name={g.name} items={g.items} extra={g.extra} open={!collapsed.includes(keyOf(g.name))} onToggle={() => toggle(g.name)}>
+          {grouping === 'merchant'
+            ? <ul className="items">{g.items.map(row)}</ul>
+            : subsections(g.items).map(([sub, items]) => (
+                <div key={sub ?? ''} className="shop-sub">
+                  {sub && <h4 className="eyebrow">{sub}</h4>}
+                  <ul className="items">{items.map(row)}</ul>
+                </div>
+              ))}
+        </ShopGroup>
       ))}
 
       {chat.shoppingSetAside.length > 0 && (
@@ -135,11 +165,47 @@ export function ShoppingTab({ chat, onNext }: { chat: ChatDetail; onNext: () => 
   )
 }
 
+/** Groupes affichés : opérations du plan d'abord, puis sections des articles en plus. */
 function group(items: ShoppingItem[], by: Grouping, opTitle: (id: string) => string) {
-  const out: Record<string, ShoppingItem[]> = {}
+  const out = new Map<string, { name: string; items: ShoppingItem[]; extra: boolean }>()
   for (const item of items) {
-    const keys = by === 'merchant' ? [item.merchant] : item.operationIds.length ? item.operationIds.map(opTitle) : ['Divers']
-    for (const k of keys) (out[k] ??= []).push(item)
+    const keys = by === 'merchant' ? [item.merchant] : item.operationIds.length ? item.operationIds.map(opTitle) : [item.section ?? 'Divers']
+    for (const k of keys) {
+      if (!out.has(k)) out.set(k, { name: k, items: [], extra: by === 'operation' && !item.operationIds.length && !!item.section })
+      out.get(k)!.items.push(item)
+    }
   }
-  return out
+  return [...out.values()].sort((a, b) => Number(a.extra) - Number(b.extra))
+}
+
+/** Articles sans sous-section d'abord, puis chaque sous-section dans l'ordre d'apparition. */
+function subsections(items: ShoppingItem[]): [string | null, ShoppingItem[]][] {
+  const out = new Map<string | null, ShoppingItem[]>([[null, []]])
+  for (const item of items) {
+    if (!out.has(item.subsection)) out.set(item.subsection, [])
+    out.get(item.subsection)!.push(item)
+  }
+  return [...out.entries()].filter(([, list]) => list.length)
+}
+
+function ShopGroup({ name, items, extra, open, onToggle, children }: { name: string; items: ShoppingItem[]; extra: boolean; open: boolean; onToggle: () => void; children: ReactNode }) {
+  const bought = items.filter((i) => i.bought).length
+  return (
+    <section className={`shop-group phase ${open ? '' : 'is-collapsed'}`}>
+      <button type="button" className="phase-head phase-toggle" aria-expanded={open} onClick={onToggle}>
+        <h3>
+          {name} {extra && <span className="small muted">· en plus</span>}
+        </h3>
+        <span className="small muted phase-count">
+          {items.length} article{items.length > 1 ? 's' : ''}
+          {bought > 0 && ` · ${bought} acheté${bought > 1 ? 's' : ''}`}
+        </span>
+        <span className="mono muted">{euro(items.reduce((t, i) => t + (i.priceEur ?? 0), 0), 2)}</span>
+        <span className="phase-chevron">
+          <Icon name="chevron" size={16} />
+        </span>
+      </button>
+      {open && children}
+    </section>
+  )
 }

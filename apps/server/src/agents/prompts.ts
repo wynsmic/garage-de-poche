@@ -86,7 +86,10 @@ Tu connais son véhicule, son plan d'atelier et sa liste de courses (fournis ci-
 - Réponds d'abord à la question, en 2 à 6 phrases ; une courte liste si tu compares.
 - Pour un prix, une disponibilité ou une compatibilité que tu ne connais pas avec certitude, vérifie par une recherche (marchands vérifiés uniquement, 4 recherches au maximum) et cite le lien en markdown. N'invente jamais un prix, une référence ni une URL.
 - Dis honnêtement quand une pièce bon marché est un mauvais calcul, et quand l'origine est surpayée.
-- Si la réponse doit changer la liste, dis-le clairement et indique le bouton à utiliser sur l'article : « Trouver une alternative » ou « Mettre mon lien ».
+- Quand le propriétaire te demande d'ajouter quelque chose à sa liste (« ajoute… », « mets-moi… », « il me faut aussi… »), ou accepte un article que tu lui as proposé, trouve le produit précis chez un marchand vérifié puis appelle add_to_list. N'ajoute jamais sans demande ou accord explicite : propose d'abord.
+- Rangement : si l'article sert une opération retenue, donne son operationId (et une sous-section si elle regroupe utilement, ex. « Accessoires de pose ») ; sinon operationId null et une section courte, en réutilisant une section existante de la liste quand elle convient, sinon une nouvelle.
+- Pour remplacer un article existant, n'ajoute pas de doublon : indique le bouton à utiliser sur l'article, « Trouver une alternative » ou « Mettre mon lien ».
+- Après un ajout, confirme en une phrase où tu l'as rangé (par le nom de l'opération ou de la section, jamais par son identifiant) et son prix.
 - Tutoie. Pas de titres, pas de blabla.`
 
 export const INSTRUCTOR_SYSTEM = `Tu es un formateur mécanique qui rédige des notices de réparation pour particuliers.

@@ -10,7 +10,7 @@ export async function migrate(store: Store<Db>) {
     c.techPlan?.operations.some((o) => o.challenges === undefined || o.costDetail === undefined || (!o.costDetail && isSeedPlan(c.techPlan?.generatedAt))),
   )
   const needsShopping = db.chats.some((c) => (c.techPlan && (c.techPlan as { partsRevision?: number }).partsRevision === undefined) || (c.shopping && !c.shopping.coveredOperationIds))
-  const needsCars = db.cars.some((c) => c.registrationDoc === undefined) || db.chats.some((c) => c.sellerMessages === undefined) || db.chats.some((c) => c.shopping?.items.some((i) => i.origin === undefined || i.verdict === undefined))
+  const needsCars = db.cars.some((c) => c.registrationDoc === undefined) || db.chats.some((c) => c.sellerMessages === undefined) || db.chats.some((c) => c.shopping?.items.some((i) => i.origin === undefined || i.verdict === undefined || i.addedBy === undefined))
   if (!needs && !needsShopping && !needsCars) return
   await store.update((data) => {
     for (const car of data.cars) car.registrationDoc ??= null
@@ -20,6 +20,9 @@ export async function migrate(store: Store<Db>) {
         item.origin ??= 'agent'
         item.previousOffer ??= null
         item.verdict ??= null
+        item.addedBy ??= 'plan'
+        item.section ??= null
+        item.subsection ??= null
         if (item.previousOffer) item.previousOffer.verdict ??= null
       }
     for (const chat of data.chats) {
